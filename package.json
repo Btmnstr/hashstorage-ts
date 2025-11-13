@@ -55,10 +55,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "glob": "^10.3.10",
-    "mime-types": "^2.1.35",
-    "node-ts-cache": "^4.4.0",
-    "node-ts-cache-storage-memory": "^4.4.0"
+    "glob": "^10.3.10"
   },
   "peerDependencies": {
     "@azure/storage-blob": "^12.17.0"
@@ -70,7 +67,6 @@
   },
   "devDependencies": {
     "@types/jest": "^29.5.12",
-    "@types/mime-types": "^2.1.4",
     "@types/node": "^20.11.26",
     "@typescript-eslint/eslint-plugin": "^7.2.0",
     "@typescript-eslint/parser": "^7.2.0",

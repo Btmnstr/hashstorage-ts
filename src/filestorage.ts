@@ -27,25 +27,15 @@ import {
     isEmptyObject,
     removeLeadingSlashes,
 } from "./utils/path";
-import { CacheContainer } from "node-ts-cache";
-import { MemoryStorage } from "node-ts-cache-storage-memory";
-import * as mime from "mime-types";
-
-const TTL = { ttl: 60 * 60 * 3 };
+import { SimpleCache, NoCache } from "./utils/cache";
+import { getMimeType } from "./utils/mime";
 
 /**
  * The default Mime-type is computed based on the filename extension.
  * Not optimal since it's not unique.
  */
 export function defaultMimeTypeFor(fileName: string): string {
-    const mimeFromExtension: string | false = mime.lookup(basename(fileName));
-    return typeof mimeFromExtension === "string" ? mimeFromExtension : "application/octet-stream";
-}
-
-class NoCache {
-    getItem: (path: string) => Promise<Buffer | undefined> = _path => Promise.resolve(undefined);
-    setItem: (path: string, data: Buffer, options: any) => Promise<void> = (_path, _data, _options) =>
-        Promise.resolve(undefined);
+    return getMimeType(basename(fileName));
 }
 
 const MAX_CACHED_FILE_SIZE: number = 1024 * 512; // 0.5 Mb
@@ -78,7 +68,7 @@ class FileStorage {
     public constructor(
         private _op: Operations,
         protected _storageRootDir: string = "/",
-        protected cache = new NoCache()
+        protected cache: NoCache<Buffer> | SimpleCache<Buffer> = new NoCache()
     ) {}
 
     get baseDir(): string {
@@ -115,7 +105,7 @@ class FileStorage {
         if (data === undefined) {
             data = await this._op.readBuffer(localPath, position, length);
             if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE)
-                this.cache.setItem(filePath, data, TTL);
+                await this.cache.setItem(filePath, data);
         }
         return data;
     }
@@ -125,7 +115,7 @@ class FileStorage {
      */
     public async writeFile(filePath: string, data: Buffer, mimeType: string): Promise<void> {
         const fullFilePath = path.join(this._storageRootDir, filePath);
-        if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE) this.cache.setItem(filePath, data, TTL);
+        if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE) await this.cache.setItem(filePath, data);
         await this._op.mkdir(path.dirname(fullFilePath));
         return this._op.writeBuffer(fullFilePath, data, mimeType);
     }
@@ -192,7 +182,7 @@ export class ObjectStorage extends FileStorage {
      * files (i.e. named by their hashes).
      */
     public constructor(ops: Operations, storageRootDir: string = "objects") {
-        super(ops, storageRootDir, new CacheContainer(new MemoryStorage()));
+        super(ops, storageRootDir, new SimpleCache<Buffer>());
     }
 
     /**
