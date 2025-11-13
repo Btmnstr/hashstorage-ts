@@ -54,6 +54,7 @@ const TAGS_FILENAME = ".tags";
  * pattern. These are files representing organizations or users  (repo owners)
  * and contain the corresponding entity's repository HEAD commit hash, which is also
  * returned.
+ * @internal
  */
 export async function allRepoIds(storage: HashStorage): Promise<[string, string][]> {
     const fileListing = await storage.root.listFiles("/");

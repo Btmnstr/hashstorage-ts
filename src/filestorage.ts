@@ -33,6 +33,7 @@ import { getMimeType } from "./utils/mime";
 /**
  * The default Mime-type is computed based on the filename extension.
  * Not optimal since it's not unique.
+ * @internal
  */
 export function defaultMimeTypeFor(fileName: string): string {
     return getMimeType(basename(fileName));
@@ -40,11 +41,19 @@ export function defaultMimeTypeFor(fileName: string): string {
 
 const MAX_CACHED_FILE_SIZE: number = 1024 * 512; // 0.5 Mb
 
+/**
+ * Create a file blob with computed hash
+ * @internal
+ */
 export function makeFileBlob(filename: string, data: Buffer, mimeType: string): [Blob, Buffer] {
     const blobName = basename(filename);
     return [makeBlob(computeHash(data), blobName, mimeType.trim()), data];
 }
 
+/**
+ * Create a tree blob (directory) with computed hash
+ * @internal
+ */
 export function makeTreeBlob(dirpath: string, tree: Tree): [Blob, Buffer] {
     // Return a Blob with all data (name, hash, mime)
     const data = Buffer.from(JSON.stringify(cleanTree(tree)), "utf-8");
@@ -60,8 +69,9 @@ export function makeTreeBlob(dirpath: string, tree: Tree): [Blob, Buffer] {
  *  2. objects storage, where data is saved named by their resp. hash
  *
  * NOTE: This is the base class; do not instantiate FileStorage.
+ * @internal
  */
-class FileStorage {
+export class FileStorage {
     /**
      * NOTE: the 'Operations' define the real root dir (think "chroot")
      */
@@ -343,6 +353,7 @@ export class ObjectStorage extends FileStorage {
 
 /**
  * Helper function, an async generator for reading the commit log entry by entry
+ * @internal
  */
 export async function* commitIterator(storage: ObjectStorage, startCommit: CommitWithHash) {
     let commit: CommitWithHash = startCommit;

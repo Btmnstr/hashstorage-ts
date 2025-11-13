@@ -38,6 +38,7 @@ import { sortJson } from "./utils/json";
 /**
  * The Repository object represents the commit log and
  * directory structures for all files of an organization.
+ * @internal
  */
 export class BaseRepository {
     protected modified: Map<string, Tree>;

@@ -97,6 +97,28 @@ const tagged = await storage.getRepository("my-repo", "v1.0.0");
 
 ## API Documentation
 
+### Public vs Internal API
+
+This package provides two entry points:
+
+**Public API** (recommended for all users):
+```typescript
+import { HashStorage, Repository } from "hashstorage-ts";
+```
+- Stable, well-documented API
+- Semantic versioning guarantees
+- Safe for production use
+
+**Internal API** (advanced users only):
+```typescript
+import { FileStorage, makeTreeBlob } from "hashstorage-ts/internal";
+```
+- Includes internal implementation details
+- May change without notice in minor versions
+- Use only if you need specific internal functionality
+
+Functions marked with `@internal` in the documentation may change between minor versions.
+
 ### HashStorage
 
 Main storage coordinator:

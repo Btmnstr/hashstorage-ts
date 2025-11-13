@@ -7,6 +7,11 @@ import { Blob, JSON_MIME } from "./types";
 import { JsonInMemoryFSOperations } from "./filesystem";
 import { ensureDirname, removeLeadingSlashes } from "./utils/path";
 
+
+/**
+ * This file contains misc functions for implementation of CLI-tools.
+ */
+
 async function glob(dir: string, filelist: string[] = []): Promise<string[]> {
     const files = await asyncfs.readdir(dir);
 

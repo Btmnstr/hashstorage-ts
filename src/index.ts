@@ -6,15 +6,47 @@
  * - Full version history
  * - Multiple storage backends (local, cloud, memory)
  * - Tagging (named commits)
+ *
+ * @packageDocumentation
+ * @public
  */
 
-// Main classes
-export { HashStorage, allRepoIds } from "./hashstorage";
-export { Repository, BaseRepository } from "./repository";
-export { ObjectStorage, RootStorage, commitIterator, makeTreeBlob } from "./filestorage";
+// ============================================================================
+// Main API Classes
+// ============================================================================
 
-// Filesystem implementations
+/**
+ * Main storage coordinator
+ * @public
+ */
+export { HashStorage } from "./hashstorage";
+
+/**
+ * Repository for version-controlled file collections
+ * @public
+ */
+export { Repository } from "./repository";
+
+/**
+ * Object storage for hash-named content
+ * @public
+ */
+export { ObjectStorage, RootStorage } from "./filestorage";
+
+// ============================================================================
+// Filesystem Operations
+// ============================================================================
+
+/**
+ * Filesystem operations interface
+ * @public
+ */
 export type { Operations } from "./filesystem";
+
+/**
+ * Filesystem operation implementations
+ * @public
+ */
 export {
 	MemoryFSOperations,
 	JsonInMemoryFSOperations,
@@ -23,58 +55,70 @@ export {
 	LocalWithROBackingFSOperations,
 } from "./filesystem";
 
-// Types
+// ============================================================================
+// Core Types
+// ============================================================================
+
+/**
+ * Core data types
+ * @public
+ */
 export type {
 	Blob,
 	Tree,
 	File,
 	FSNode,
-	BlobWithURL,
-	TreeWithURLs,
 	Commit,
 	CommitWithHash,
 	CommitWithTags,
 	Tags,
-	Status,
-	MergeTrees,
-	HashPath,
 } from "./types";
+export type { TreeDiff } from "./treediff";
 
-// Constants
-export { JSON_MIME, EMPTY_ROOT_HASH, EMPTY_ROOT_BLOB, EMPTY_COMMIT } from "./types";
+/**
+ * Constants
+ * @public
+ */
+export { JSON_MIME, EMPTY_ROOT_HASH } from "./types";
 
-// Utility functions
+// ============================================================================
+// Essential Utilities
+// ============================================================================
+
+/**
+ * Hash computation and verification
+ * @public
+ */
 export {
 	computeHash,
 	computeTreeHash,
-	composeCommit,
+	maybeHash,
+	isNotHash,
+} from "./types";
+
+/**
+ * Blob and tree utilities
+ * @public
+ */
+export {
 	makeBlob,
 	cleanBlob,
 	cleanTree,
-	isDirectory,
 	blobRepresentsFile,
 	blobRepresentsDirectory,
-	maybeHash,
-	isNotHash,
-	hashPath,
-	filePathForHash,
-	hashFromFilePath,
-	removeExtension,
-	blobsByName,
-	blobsByHash,
-	makeFSNode,
-	depthFirstNodes,
-	bredthFirstNodes,
-	listAllNodesFlat,
-	lookupNode,
 	MergeStrategy,
 } from "./types";
 
-// Tree comparison
-export type { TreeDiff } from "./treediff";
+/**
+ * Tree comparison and diff
+ * @public
+ */
 export { compareTrees, commitMessage } from "./treediff";
 
-// Local filesystem helpers
+/**
+ * Local filesystem helpers
+ * @public
+ */
 export {
 	localAssetsRepo,
 	addLocal,
@@ -82,10 +126,3 @@ export {
 	clone_repository_blobs,
 	checkout_working_tree,
 } from "./localhelpers";
-
-// Lock (for advanced usage)
-export { Lock } from "./lock";
-
-// Utilities (re-export for convenience)
-export * as PathUtils from "./utils/path";
-export * as JsonUtils from "./utils/json";
