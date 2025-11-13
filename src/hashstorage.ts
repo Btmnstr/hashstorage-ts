@@ -1,6 +1,6 @@
 import { Operations } from "./filesystem";
 import { CommitWithHash, CommitWithTags, Tags } from "./types";
-import { commitIterator, ObjectStorage, RootStorage } from "./storage";
+import { commitIterator, ObjectStorage, RootStorage } from "./filestorage";
 import { Repository } from "./repository";
 import { distinct, isUUID } from "./utils/path";
 import { Lock } from "./lock";
@@ -8,7 +8,7 @@ import { Lock } from "./lock";
 const TAGS_FILENAME = ".tags";
 
 /*
-  ASSET STORAGE
+  HASH STORAGE
      *all* files by content hash, belonging too all owners
      (organizations, users, etc). Including commits, trees,
      binary files etc.
@@ -55,7 +55,7 @@ const TAGS_FILENAME = ".tags";
  * and contain the corresponding entity's repository HEAD commit hash, which is also
  * returned.
  */
-export async function allRepoIds(storage: AssetStorage): Promise<[string, string][]> {
+export async function allRepoIds(storage: HashStorage): Promise<[string, string][]> {
     const fileListing = await storage.root.listFiles("/");
     const orgIds = fileListing.filter(isUUID);
     const heads = await Promise.allSettled(orgIds.map(orgId => storage.root.headHash(orgId)));
@@ -64,12 +64,12 @@ export async function allRepoIds(storage: AssetStorage): Promise<[string, string
 }
 
 /**
- * AssetStorage is a convenience helper class, maintaining a "root"
- * Storage for the plain old files (e.g. latest commit hash HEAD for
+ * HashStorage is a convenience helper class, maintaining a "root"
+ * FileStorage for the plain old files (e.g. latest commit hash HEAD for
  * each organization, etc) as well as the ObjectStorage (hash-named
  * data blobs) for all the content-hashed content.
  */
-export class AssetStorage {
+export class HashStorage {
     protected rootStorage: RootStorage;
     protected objectStorage: ObjectStorage;
     public lock: Lock;

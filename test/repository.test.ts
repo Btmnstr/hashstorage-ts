@@ -7,20 +7,20 @@ import {
     maybeHash,
     pureBlob,
 } from "../src/types";
-import { AssetStorage } from "../src/assetmanager";
-import { makeTreeBlob } from "../src/storage";
+import { HashStorage } from "../src/hashstorage";
+import { makeTreeBlob } from "../src/filestorage";
 import { Repository } from "../src/repository";
 import { byName, iterToArray, sortBy } from "../src/utils/path";
 import { makeTree, MockOperations } from "./helpers";
 
 describe("Repository (Empty)", function () {
     let mockOps = new MockOperations();
-    let storage: AssetStorage = new AssetStorage(mockOps);
+    let storage: HashStorage = new HashStorage(mockOps);
     let repo: Repository = new Repository("", storage.objects, null);
 
     beforeEach(function () {
         mockOps = new MockOperations();
-        storage = new AssetStorage(mockOps);
+        storage = new HashStorage(mockOps);
         repo = new Repository("", storage.objects, null);
     });
 
@@ -70,7 +70,7 @@ describe("Repository (Empty)", function () {
 
 describe("Repository (non-empty)", function () {
     const setupWithContent = async () => {
-        const storage = new AssetStorage(new MockOperations());
+        const storage = new HashStorage(new MockOperations());
         const organizationId = "uuid-org";
         const emptyRepo = new Repository(organizationId, storage.objects, null);
         await storage.objects.writeCommit(emptyRepo.headCommit);
@@ -92,7 +92,7 @@ describe("Repository (non-empty)", function () {
     });
 
     test("should have a root dir", async function () {
-        const storage = new AssetStorage(new MockOperations());
+        const storage = new HashStorage(new MockOperations());
         const emptyRepo = new Repository("uuid", storage.objects, null);
         const root = await emptyRepo.root();
         expect(blobRepresentsDirectory(root)).toBeTruthy();
@@ -161,7 +161,7 @@ describe("Repository (non-empty)", function () {
 describe("Repository list files", function () {
     const setup = async () => {
         const mockOps = new MockOperations();
-        const storage = new AssetStorage(mockOps);
+        const storage = new HashStorage(mockOps);
         const rootTree = await makeTree(storage.objects, 5);
         const orgId = "uuid-org";
         const emptyRepo = new Repository(orgId, storage.objects, null);
@@ -222,7 +222,7 @@ describe("Repository list files", function () {
 describe("Repository modify contents", function () {
     const setup = async () => {
         const mockOps = new MockOperations();
-        const storage = new AssetStorage(mockOps);
+        const storage = new HashStorage(mockOps);
         const rootTree = await makeTree(storage.objects, 5);
         const orgId = "uuid-org";
         const repo = await storage.getRepository(orgId, "email");

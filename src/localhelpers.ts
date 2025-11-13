@@ -1,7 +1,7 @@
 import * as asyncfs from "fs/promises";
 import * as syncfs from "fs";
 import * as path from "path";
-import { AssetStorage } from "./assetmanager";
+import { HashStorage } from "./hashstorage";
 import { Repository } from "./repository";
 import { Blob, JSON_MIME } from "./types";
 import { JsonInMemoryFSOperations } from "./filesystem";
@@ -23,7 +23,7 @@ async function glob(dir: string, filelist: string[] = []): Promise<string[]> {
 }
 
 export async function localAssetsRepo(repoName: string, dirPath: string): Promise<Repository> {
-    const storage = new AssetStorage(new JsonInMemoryFSOperations());
+    const storage = new HashStorage(new JsonInMemoryFSOperations());
     const repo = new Repository(repoName, storage.objects, null);
     const stat = await asyncfs.stat(dirPath);
     const baseDir = stat.isFile() ? path.dirname(dirPath) : dirPath;
@@ -503,7 +503,7 @@ export function fileTypeFromBuffer(buffer: Buffer): { ext: string; mime: string 
 
 export async function clone_repository_blobs(
     repository: Repository,
-    local: AssetStorage,
+    local: HashStorage,
     progress_cb: ((index: number, total: number, filename: string) => void) | undefined = undefined
 ) {
     const copyBlob = async (blob: Blob, index: number, array: Blob[]) => {

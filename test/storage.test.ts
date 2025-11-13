@@ -10,8 +10,8 @@ import {
     isNotHash,
     MergeStrategy,
 } from "../src/types";
-import { ObjectStorage, RootStorage } from "../src/storage";
-import { AssetStorage } from "../src/assetmanager";
+import { ObjectStorage, RootStorage } from "../src/filestorage";
+import { HashStorage } from "../src/hashstorage";
 import { Repository } from "../src/repository";
 import {
     basename,
@@ -27,7 +27,7 @@ import { data, makeTree, MockOperations, NOOPS } from "./helpers";
 
 // Insert the a new Blob into a directory and commit it
 async function addFileToDir(
-    storage: AssetStorage,
+    storage: HashStorage,
     repo: Repository,
     filePath: string
 ): Promise<Repository> {
@@ -332,11 +332,11 @@ describe("ObjectStorage", function () {
 
 describe("Shared functions", function () {
     let mockOps = new MockOperations();
-    let storage: AssetStorage = new AssetStorage(mockOps);
+    let storage: HashStorage = new HashStorage(mockOps);
 
     beforeEach(function () {
         mockOps = new MockOperations();
-        storage = new AssetStorage(mockOps);
+        storage = new HashStorage(mockOps);
     });
 
     test("should allow adding a file, storing it named according to its hash", async function () {
@@ -365,7 +365,7 @@ describe("Shared functions", function () {
 describe("Storage interface USING REPOSITORY", () => {
     const setup = async () => {
         const mockOps = new MockOperations();
-        const storage = new AssetStorage(mockOps);
+        const storage = new HashStorage(mockOps);
         const organizationId = "uuid-org";
         const repo = new Repository(organizationId, storage.objects, null);
         return { storage, repo };

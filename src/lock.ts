@@ -1,7 +1,6 @@
 import { EventEmitter } from "events";
-//const { EventEmitter } = require("events");
 
-// https://medium.com/trabe/synchronize-cache-updates-in-node-js-with-a-mutex-d5b395457138
+// See https://medium.com/trabe/synchronize-cache-updates-in-node-js-with-a-mutex-d5b395457138
 
 export class Lock {
     protected _locked: boolean;

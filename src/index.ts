@@ -9,9 +9,9 @@
  */
 
 // Main classes
-export { AssetStorage, allRepoIds } from "./assetmanager";
+export { HashStorage, allRepoIds } from "./hashstorage";
 export { Repository, BaseRepository } from "./repository";
-export { ObjectStorage, RootStorage, commitIterator, makeTreeBlob } from "./storage";
+export { ObjectStorage, RootStorage, commitIterator, makeTreeBlob } from "./filestorage";
 
 // Filesystem implementations
 export type { Operations } from "./filesystem";

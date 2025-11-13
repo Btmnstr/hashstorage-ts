@@ -1,6 +1,6 @@
 import { Operations, MemoryFSOperations } from "../src/filesystem";
 import { Blob, Tree } from "../src/types";
-import { ObjectStorage } from "../src/storage";
+import { ObjectStorage } from "../src/filestorage";
 
 type CallCount<Type> = {
     [Property in keyof Type]?: number;

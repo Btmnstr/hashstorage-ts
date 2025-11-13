@@ -18,10 +18,10 @@ npm install hashstorage-ts
 ## Quick Start
 
 ```typescript
-import { AssetStorage, LocalFSOperations } from "hashstorage-ts";
+import { HashStorage, LocalFSOperations } from "hashstorage-ts";
 
 // Initialize storage
-const storage = new AssetStorage(new LocalFSOperations("/path/to/storage"));
+const storage = new HashStorage(new LocalFSOperations("/path/to/storage"));
 
 // Create or get repository
 const repo = await storage.getRepository("my-repo");
@@ -97,7 +97,7 @@ const tagged = await storage.getRepository("my-repo", "v1.0.0");
 
 ## API Documentation
 
-### AssetStorage
+### HashStorage
 
 Main storage coordinator:
 
@@ -139,7 +139,7 @@ See the [examples/](./examples/) directory for more:
 ## Architecture
 
 ```
-AssetStorage
+HashStorage
   ├─ RootStorage (HEAD references)
   └─ ObjectStorage (content-addressed files)
       └─ Operations (filesystem abstraction)

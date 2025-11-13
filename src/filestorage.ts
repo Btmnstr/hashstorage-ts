@@ -63,15 +63,15 @@ export function makeTreeBlob(dirpath: string, tree: Tree): [Blob, Buffer] {
 }
 
 /**
- * The Storage object represents the backing storage for the asset manager.
+ * The FileStorage object represents the backing storage for the hash storage manager.
  * There are two distinct implementations:
  *
  *  1. root file storage keeping track of repository heads, and
  *  2. objects storage, where data is saved named by their resp. hash
  *
- * NOTE: This is the base class; do not instantiate Storage.
+ * NOTE: This is the base class; do not instantiate FileStorage.
  */
-class Storage {
+class FileStorage {
     /**
      * NOTE: the 'Operations' define the real root dir (think "chroot")
      */
@@ -141,10 +141,10 @@ class Storage {
 }
 
 /**
- * Represents the files used to keep track of repositories; the asset
- * manager root storage, if you will.
+ * Represents the files used to keep track of repositories; the hash
+ * storage manager root storage, if you will.
  */
-export class RootStorage extends Storage {
+export class RootStorage extends FileStorage {
     public constructor(ops: Operations, storageDir: string = "/") {
         super(ops, storageDir);
     }
@@ -181,10 +181,10 @@ export class RootStorage extends Storage {
 }
 
 /**
- * ObjectStorage is a Storage (of course) specialized for storing
+ * ObjectStorage is a FileStorage (of course) specialized for storing
  * *objects* i.e. files named according to the hash of their contents.
  */
-export class ObjectStorage extends Storage {
+export class ObjectStorage extends FileStorage {
     protected knownHashes = new Set<string>();
 
     /**

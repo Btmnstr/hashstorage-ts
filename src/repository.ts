@@ -1,4 +1,4 @@
-import { commitIterator, makeTreeBlob, ObjectStorage } from "./storage";
+import { commitIterator, makeTreeBlob, ObjectStorage } from "./filestorage";
 import {
     Blob,
     BlobWithURL,
