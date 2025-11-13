@@ -1,0 +1,23 @@
+# Source files (included via package.json "files")
+test/
+examples/
+docs/
+
+# Configuration
+tsconfig.json
+tsconfig.build.json
+jest.config.js
+.eslintrc.js
+.prettierrc
+
+# CI/CD
+.github/
+.gitlab-ci.yml
+
+# Documentation source
+*.md
+!README.md
+
+# Development
+.vscode/
+.idea/

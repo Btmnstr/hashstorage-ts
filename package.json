@@ -1,0 +1,83 @@
+{
+  "name": "hashstorage-ts",
+  "version": "1.0.0",
+  "description": "Content-addressable version-controlled file storage for TypeScript/Node.js",
+  "keywords": [
+    "storage",
+    "version-control",
+    "git",
+    "content-addressable",
+    "deduplication",
+    "hash",
+    "filesystem",
+    "typescript"
+  ],
+  "author": "Peter (as Bitmonster)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Btmnstr/hashstorage-ts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Btmnstr/hashstorage-ts/issues"
+  },
+  "homepage": "https://github.com/Btmnstr/hashstorage-ts#readme",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:watch": "tsc -p tsconfig.build.json --watch",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint src test --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "prepublishOnly": "npm run build && npm test",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "glob": "^10.3.10",
+    "mime-types": "^2.1.35",
+    "node-ts-cache": "^4.4.0",
+    "node-ts-cache-storage-memory": "^4.4.0"
+  },
+  "peerDependencies": {
+    "@azure/storage-blob": "^12.17.0"
+  },
+  "peerDependenciesMeta": {
+    "@azure/storage-blob": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/mime-types": "^2.1.4",
+    "@types/node": "^20.11.26",
+    "@typescript-eslint/eslint-plugin": "^7.2.0",
+    "@typescript-eslint/parser": "^7.2.0",
+    "eslint": "^8.57.0",
+    "jest": "^29.7.0",
+    "prettier": "^3.2.5",
+    "ts-jest": "^29.1.2",
+    "typescript": "^5.4.2"
+  }
+}

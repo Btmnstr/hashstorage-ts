@@ -1,0 +1,411 @@
+import * as path from "path";
+import { createHash } from "node:crypto";
+import {
+    basename,
+    byName,
+    cmpString,
+    distinctBy,
+    ensureDirname,
+    firstDir,
+    isDirectoryName,
+    isFileName,
+    iterToArray,
+    mapNames,
+    removeLeadingSlashes,
+    resolvePath,
+    withBasename,
+    withName,
+} from "./utils/path";
+
+// NOTE: Use a minimum and maximum of two 'p's in this string:
+export const JSON_MIME: string = "application/json";
+
+// This is basically an abbreviated Multer.File:
+export interface File {
+    originalname: string;
+    buffer: Buffer;
+    mimetype: string;
+}
+
+export interface Blob {
+    readonly hash: string;
+    readonly name: string; // Filename, no path. Directories end with '/'.
+    readonly mime: string;
+}
+// Trees are arrays of Blobs. Think "directories are arrays of files."
+export type Tree = Blob[];
+
+export interface FSNode extends Blob {
+    readonly contents: () => Promise<FSNode[]>;
+}
+
+export interface BlobWithURL extends Blob {
+    url: string;
+}
+export type TreeWithURLs = BlobWithURL[];
+
+export interface Commit {
+    readonly prev: string; // Commits are linked as a list (by hash)
+    readonly author: string; // Commit-person's email address
+    readonly time: number; // Timestamp, saved as Date.now()
+    readonly message: string; // Optional commit message
+    readonly tree: string; // The hash of the root Tree
+}
+
+export interface CommitWithHash extends Commit {
+    readonly hash: string;
+}
+
+export interface Tags {
+    [hash: string]: string[];
+}
+
+export interface CommitWithTags extends CommitWithHash {
+    readonly tags: string[];
+}
+
+export interface Status {
+    status: string;
+    headHash: string | null;
+    rootHash: string;
+    commit: Commit | null;
+}
+
+export type MergeTrees = (current: Tree, newTree: Tree) => Tree;
+
+/**
+ * Calculate the hash for a buffer of bytes.
+ * Currently using SHA1.
+ */
+export function computeHash(thing: Buffer): string {
+    const sha1 = createHash("sha1");
+    return sha1.update(thing).digest("hex");
+}
+
+export function computeTreeHash<T extends Tree>(tree: T) {
+    const json = JSON.stringify(cleanTree(tree), undefined, 0);
+    return computeHash(Buffer.from(json, "utf-8"));
+}
+
+export const EMPTY_ROOT_HASH = computeTreeHash([]);
+const EMPTY_DIR_BLOB = (name: string) => makeBlob(EMPTY_ROOT_HASH, name, JSON_MIME);
+export const EMPTY_ROOT_BLOB = EMPTY_DIR_BLOB("/");
+
+/**
+ * Make sure 'dirPath' ends with exactly one slash if it's a directory
+ */
+export function cleanName(path: string) {
+    path = resolvePath(path);
+    return isDirectoryName(path) ? ensureDirname(path) : path;
+}
+
+/**
+ * Clean the blob, removing any late additions and ensuring proper field ordering.
+ */
+export function cleanBlob(blob: Blob): Blob {
+    const blobName = isDirectory(blob) ? ensureDirname(basename(blob.name)) : basename(blob.name);
+    return makeBlob(blob.hash, blobName.normalize(), isDirectory(blob) ? JSON_MIME : blob.mime);
+}
+
+/**
+ * Convenience helper-function to compose a Commit object
+ */
+export function composeCommit(
+    authorEmail: string,
+    rootObject: string,
+    previous: string | null,
+    message?: string
+): CommitWithHash {
+    const commit = {
+        prev: (previous ?? "").trim(),
+        author: authorEmail.trim(),
+        time: Date.now(),
+        message: (message ?? "").trim(),
+        tree: rootObject.trim(),
+    };
+    return { ...commit, hash: computeHash(Buffer.from(JSON.stringify(commit))) };
+}
+
+export const EMPTY_COMMIT = composeCommit("", EMPTY_ROOT_HASH, null, "First commit");
+
+/**
+ * Check if string could be a hash (or a strangely named file)
+ */
+export function maybeHash(str: string | undefined, lengthLimit: number = 6): boolean {
+    return (
+        str != undefined &&
+        str.length >= lengthLimit &&
+        str.toUpperCase().match(/[^0-9a-f]+/i) == null &&
+        str.toUpperCase().match(/^[0-9a-f]{6,40}$/i) != null
+    );
+}
+
+/**
+ * Definitely not a hash
+ */
+export function isNotHash(str: string, lengthLimit: number = 6): boolean {
+    return !maybeHash(str, lengthLimit);
+}
+
+/**
+ * Convenience helper function composing a Blob object
+ */
+export function makeBlob(hash: string, name: string, mime: string): Blob {
+    return {
+      hash: hash.trim(),
+      name: name.replace(/\\$/, "").trim(),
+      mime: mime.trim() ?? JSON_MIME,
+    };
+}
+
+export function isValidBlob(b: Blob): boolean {
+    return maybeHash(b.hash) && b.name !== "" && b.mime !== "";
+}
+
+function extract<T>(keys: string[]) {
+    return function (impure: T): T {
+        return keys.reduce((a, key) => ({ ...a, [key]: (impure as any)[key] }), {}) as T;
+    };
+}
+
+// These *functions* will remove any extra fields, extracting only the base
+// type and its data (e.g. a Blob with its subtree added will be will become a
+// pure Blob again, and a CommitWithHash will lose its hash.)
+export const pureBlob = extract<Blob>(Object.keys(makeBlob("", "", "")));
+export const pureCommit = extract<Commit>(
+    Object.keys({ prev: "", author: "", time: 0, message: "", tree: "" })
+);
+
+export function blobRepresentsFile(blob: Blob): boolean {
+    return isValidBlob(blob) && isFileName(blob.name);
+}
+
+export function blobRepresentsDirectory(blob: Blob): boolean {
+    return isValidBlob(blob) && isDirectoryName(blob.name);
+}
+
+/**
+ * A significant difference between files and direcories in this
+ * implementation is that directories all get a trailing '/' added
+ * to their listed file names. Simple, huh?
+ */
+export function isDirectory(blob: Blob): boolean {
+    return isDirectoryName(blob.name);
+}
+
+// The "hash path" uses the two first digits as a directory
+// while the rest is the filename. This helps keep the number
+// of files per directory down.
+export type HashPath = { dir: string; filename: string };
+
+/**
+ * In order to keep the number of files per direcory limited, the
+ * first two characters are used as a directory name, splitting the
+ * total number of objects (files/commits/trees) into 256 different
+ * directories.
+ */
+export function hashPath(hash: string): HashPath {
+    return { dir: hash.slice(0, 2), filename: hash.slice(2) };
+}
+
+/**
+ * Given an hash as a string, split it and combine as directories:
+ */
+export function filePathForHash(hash: string, separator?: string): string {
+    const { dir, filename } = hashPath(hash);
+    if (separator !== undefined) return [dir, filename].join(separator);
+    return path.join(dir, filename);
+}
+
+/**
+ * Given a path for a blob, split according to HashPath, extract the original hash.
+ */
+export function hashFromFilePath(fp: string): string {
+    return fp.replace(/^.*\/([0-9a-f]{2})[\\/]([0-9a-f]{1,38}).*$/i, "$1$2").toLowerCase();
+}
+
+/**
+ * Remove the filename extension (the stuff after the final dot).
+ */
+export function removeExtension(filePath: string): string {
+    if (basename(filePath).indexOf(".") < 0) return filePath;
+    return filePath.replace(/\.[^/]{1,8}$/, "");
+}
+
+/**
+ * Make sure the given tree is sorted and contains only the Tree
+ * fields, any additional fields like url removed.
+ */
+export function cleanTree(tree: Tree): Tree {
+    // Apply a functions to ensure the blobs are clean (no slashes in filenames,
+    // no spaces before or after the name, no additional object properties, etc)
+    const tidyBlobs = tree.map(cleanBlob).filter(isValidBlob);
+
+    // Make a compare-function for sort(), ordering first by name,
+    // secondarily by hash, ensuring consisten ordering. (If the order
+    // of the blobs changes, so does the hash for the Tree.)
+    //
+    const cmpFile = (a: Blob, b: Blob): -1 | 0 | 1 => {
+        const nameOrder = cmpString(a.name, b.name);
+        return nameOrder != 0 ? nameOrder : cmpString(a.hash, b.hash);
+    };
+
+    // Clean, remove, sort and only keep distinctly named files:
+    return distinctBy(byName, tidyBlobs).sort(cmpFile);
+}
+
+export const prefixName = (prefix: string) => (blob: Blob) =>
+    makeBlob(blob.hash, prefix + blob.name, blob.mime);
+
+export function changeBlobName(nameChanger: (oldName: string) => string): (blob: Blob) => Blob {
+    return (blob: Blob) => {
+        const oldName = blob.name;
+        const newName = nameChanger(oldName);
+        // Make sure the type (directory or file) is preserved
+        const finalName = newName.replace(/\/+$/, "") + (isDirectoryName(oldName) ? "/" : "");
+
+        return { ...blob, name: finalName };
+    };
+}
+
+/**
+ * Given a Tree, return dict with the names as keys
+ */
+
+export function blobsByName(tree: Tree): Map<string, Blob> {
+    const dict = new Map<string, Blob>();
+    for (const blob of tree) dict.set(blob.name.normalize(), blob);
+    return dict;
+}
+
+/**
+ * Given a Tree, return dict with the hashes as keys
+ */
+export function blobsByHash(tree: Tree): Map<string, Blob[]> {
+    const dict = new Map<string, Blob[]>();
+    for (const blob of tree) dict.set(blob.hash, (dict.get(blob.hash) ?? []).concat(blob));
+    return dict;
+}
+
+/**
+ * The following three functions are file/directory "merge strategies."
+ */
+export const MergeStrategy: {
+    [name: string]: MergeTrees;
+} = {
+    addOrReplaceFiles: (current, newTree) =>
+        [
+            // Merge the two trees indexed by name, keeping the newTree version if there's a conflict
+            ...new Map([
+                ...blobsByName(current).entries(),
+                ...blobsByName(newTree).entries(),
+            ]).values(),
+        ]
+            .filter(isValidBlob)
+            .map(pureBlob),
+    replaceTree: (_current, newTree) => newTree,
+};
+
+/**
+ * Self-contained directory iterator: get one by calling Repository.root()
+ */
+
+export async function makeFSNode(
+    readTree: (blob: Blob) => Promise<Tree>,
+    blob: Blob,
+    dirPath: string = ""
+): Promise<FSNode> {
+    if (blobRepresentsDirectory(blob)) {
+        // Lookup tree contents, either read from file or check "modified"
+        const contents = () =>
+            readTree({ ...blob, name: dirPath + blob.name }).then(tree =>
+                Promise.all(tree.map(b => makeFSNode(readTree, b, dirPath + blob.name)))
+            );
+        return { ...blob, contents };
+    }
+
+    // For files, the extra functions are trivial:
+    return { ...blob, contents: () => Promise.resolve([]) };
+}
+
+/**
+ * Iterator generating a depth-first traversal of all nodes
+ */
+export async function* depthFirstNodes(
+    node: FSNode,
+    cwd: string
+): AsyncIterableIterator<[string, FSNode]> {
+    // Apply recursively for the contents() of the node (i.e. if direcory)
+    for (const child of await node.contents()) {
+        yield* depthFirstNodes(child, cwd + node.name);
+    }
+    // Then return the node itself
+    yield [cwd, node];
+}
+
+/**
+ * Iterator generating a bredth-first traversal of all nodes
+ */
+export async function* bredthFirstNodes(
+    node: FSNode,
+    cwd: string
+): AsyncIterableIterator<[string, FSNode]> {
+    // Starting point
+    let children: [string, FSNode][] = (await node.contents()).map(node => [cwd, node]);
+    // While work left to do:
+    while (children.length > 0) {
+        [cwd, node] = children.shift() as [string, FSNode];
+        yield [cwd, node];
+        // Apply for the contents() of the node (i.e. if direcory)
+        for (const child of await node.contents()) {
+            children.push([cwd + child.name, child]);
+        }
+    }
+}
+
+/**
+ * Insert the full path to the node name field
+ */
+export function fullPath(item: [string, FSNode]): FSNode {
+    const [cwd, node] = item;
+    return { ...node, name: cleanName(cwd + node.name) };
+}
+
+/**
+ * Depth-first order all nodes, join path + name for each node
+ */
+export async function listAllNodesFlat(node: FSNode, cwd: string = ""): Promise<Tree> {
+    return (await iterToArray(depthFirstNodes(node, cwd))).map(fullPath);
+}
+
+/**
+ * Find the first node matching the predicate() function
+ */
+export async function lookupNode(
+    node: FSNode | undefined,
+    path: string
+): Promise<FSNode | undefined> {
+    if (node === undefined) return undefined;
+    path = removeLeadingSlashes(path);
+    if (path === "" || blobRepresentsFile(node)) return node;
+    // Lookup the first directory of the path string
+    const dirPart = firstDir(path);
+    if (dirPart === "/") {
+        return (await node.contents()).find(withBasename(path));
+    }
+    const subDir = (await node.contents()).find(withName(dirPart));
+    // Recursively lookup the rest of the path
+    return lookupNode(subDir, path.slice(dirPart.length));
+}
+
+export async function blobString(blob: Blob | FSNode): Promise<string> {
+    if ("contents" in blob) {
+        return JSON.stringify({ ...blob, contents: mapNames(await blob.contents()) }, undefined, 2);
+    }
+    return JSON.stringify(blob, undefined, 2);
+}
+
+export const mimeIsVideo = (mime: string) => mime.startsWith("video/");
+export const mimeIsImage = (mime: string) => mime.startsWith("image/");
+export const blobIsVideo = ({ mime }: { mime: string }) => mimeIsVideo(mime);
+export const blobIsImage = ({ mime }: { mime: string }) => mimeIsImage(mime);

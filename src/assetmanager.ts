@@ -1,0 +1,207 @@
+import { Operations } from "./filesystem";
+import { CommitWithHash, CommitWithTags, Tags } from "./types";
+import { commitIterator, ObjectStorage, RootStorage } from "./storage";
+import { Repository } from "./repository";
+import { distinct, isUUID } from "./utils/path";
+import { Lock } from "./lock";
+
+const TAGS_FILENAME = ".tags";
+
+/*
+  ASSET STORAGE
+     *all* files by content hash, belonging too all owners
+     (organizations, users, etc). Including commits, trees,
+     binary files etc.
+
+     Storage can be fs (local filesystem) or cloud.
+
+     In the base directory, each repository head (hash of last
+     commit) is stored, named according to the organization uuid.
+
+  TEMPORARY UPLOADS ("working dir" for new files)
+     one uploads dir per *organization/user* for not yet hashed/added
+     files
+
+  REPO (per organization/user)
+     /uploads    [dir]    (original filenames, "inventory")
+     /uuid-uuid  [dir]    (event/booth array of files)
+     /uuid-uuid  [dir]    (event/booth array of files)
+     /uuid-uuid  [dir]    (event/booth array of files)
+     /uuid-uuid  [dir]    (event/booth array of files)
+
+   1. user uploads a file
+   2. file ends up in "uploads/user-or-organization-id"
+   3. objects (the files named as hashes) are saved in "objects"
+   4. each object is represented by a Blob struct
+   5. each Blob is added to a Tree (think "directory")
+   6. the Tree is merged with existing tree
+   7. the Tree is hashed and saved as an object, returning a Blob
+   8. the Blob added to the parent Tree, and so on
+   9. the root Tree is saved in a Commit struct, linked to previous
+  10. the Commit is saved as an object (named by its hash)
+  11. the Commit hash is saved as /organization-uuid (the HEAD)
+
+  NOTE: files per organization (one repo HEAD each)
+  NOTE: all uploads are logged w email as Commits
+  NOTE: all events and booths are Trees: arrays of file-Blobs
+ */
+
+// TODO: Keep track of repositorties (index/cache)
+// TODO: Lock HEAD updates per organization (avoid global lock)
+
+/**
+ * List files in the root "folder" and filter out the ones matching the UUID
+ * pattern. These are files representing organizations or users  (repo owners)
+ * and contain the corresponding entity's repository HEAD commit hash, which is also
+ * returned.
+ */
+export async function allRepoIds(storage: AssetStorage): Promise<[string, string][]> {
+    const fileListing = await storage.root.listFiles("/");
+    const orgIds = fileListing.filter(isUUID);
+    const heads = await Promise.allSettled(orgIds.map(orgId => storage.root.headHash(orgId)));
+    const headOrUndefined = (res: PromiseSettledResult<string>) => (res.status === "fulfilled" ? res.value : "");
+    return orgIds.map((orgId, index) => [orgId, headOrUndefined(heads[index])]);
+}
+
+/**
+ * AssetStorage is a convenience helper class, maintaining a "root"
+ * Storage for the plain old files (e.g. latest commit hash HEAD for
+ * each organization, etc) as well as the ObjectStorage (hash-named
+ * data blobs) for all the content-hashed content.
+ */
+export class AssetStorage {
+    protected rootStorage: RootStorage;
+    protected objectStorage: ObjectStorage;
+    public lock: Lock;
+
+    constructor(rootFSops: Operations, objectFSops?: Operations) {
+        this.rootStorage = new RootStorage(rootFSops);
+        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops);
+        // FIXME: there really should be one lock per HEAD (repository/organization)
+        this.lock = new Lock();
+    }
+
+    get root(): RootStorage {
+        return this.rootStorage;
+    }
+
+    get objects(): ObjectStorage {
+        return this.objectStorage;
+    }
+
+    /** Get existing repository or fail */
+    async getExistingRepository(uniqueRepoName: string, commitSpec?: string): Promise<Repository> {
+        // Find the HEAD commit hash: either
+        //  1. the latest
+        //  2. an older commit matching 'commitSpec' using a HASH or a TAG
+        //
+        const headHash: string = await this.root.headHash(uniqueRepoName);
+        const headCommit: CommitWithHash = await this.objects.readCommit(headHash);
+        if (commitSpec !== undefined && commitSpec !== "@latest") {
+            for await (const commit of commitIterator(this.objects, headCommit)) {
+                if (
+                    commit.hash.startsWith(commitSpec) ||
+                    (await this.getTags(commit)).includes(commitSpec)
+                )
+                    return new Repository(uniqueRepoName, this.objects, commit);
+            }
+            console.log("*** Unable to find commit", commitSpec, "for", uniqueRepoName);
+        }
+
+        // Just return a the Repository from the lastest the latest HEAD
+        return new Repository(uniqueRepoName, this.objects, headCommit);
+    }
+
+    /** Get existing or create a new repository */
+    async getRepository(uniqueRepoName: string, commitSpec?: string): Promise<Repository> {
+        try {
+            return await this.getExistingRepository(uniqueRepoName, commitSpec);
+        } catch (e) {
+            // Create a brand new empty repository (previous commit is null)
+            return new Repository(uniqueRepoName, this.objects, null);
+        }
+    }
+
+    async pushCommit(repositoryId: string, commit: CommitWithHash): Promise<CommitWithHash> {
+        await this.lock.acquire();
+        // Try to read the current HEAD hash (commit hash) if any
+        let headHash: string | null = null;
+        try {
+            headHash = await this.root.headHash(repositoryId);
+        } catch (e) {}
+        // Only update if changed
+        if (commit.hash !== headHash) {
+            // Update only of previous hash is either null or "prev"
+            if (headHash === null || headHash === commit.prev) {
+                try {
+                    const newHeadHash = await this.objects.writeCommit(commit);
+                    await this.root.writeHead(repositoryId, newHeadHash.hash);
+                } catch (e) {
+                    console.log(`*** Failed to update HEAD for ${repositoryId}:`, e);
+                }
+            } else {
+                console.log("** Can't push commit, make a new commit!");
+            }
+        }
+        this.lock.release();
+        return commit;
+    }
+
+    async pushRepository(repository: Repository): Promise<CommitWithHash> {
+        return this.pushCommit(repository.identifier, repository.headCommit);
+    }
+
+    public async readTags(): Promise<Tags> {
+        try {
+            const tagsBuffer = await this.root.readFile(TAGS_FILENAME);
+            return JSON.parse(tagsBuffer.toString("utf8"));
+        } catch (e) {}
+        return {} as Tags;
+    }
+
+    public async writeTags(tags: Tags): Promise<Tags> {
+        await this.root.writeJsonFile(TAGS_FILENAME, tags);
+        return tags;
+    }
+
+    public async addTag(commit: CommitWithHash, tag: string): Promise<CommitWithHash> {
+        const tags = await this.readTags();
+        tags[commit.hash] = distinct([...(tags[commit.hash] ?? []), tag]);
+        await this.writeTags(tags);
+        return commit;
+    }
+
+    public async removeTag(commit: CommitWithHash, removeThisTag: string): Promise<CommitWithHash> {
+        const tags = await this.readTags();
+        if (commit.hash in tags)
+            tags[commit.hash] = tags[commit.hash].filter(tag => tag !== removeThisTag);
+        await this.writeTags(tags);
+        return commit;
+    }
+
+    public async getTags(commit: CommitWithHash): Promise<string[]> {
+        const tags = await this.readTags();
+        return commit.hash in tags ? tags[commit.hash] : [];
+    }
+
+    async lookupHash(partialHash: string): Promise<string | undefined> {
+        return this.objects.findHash(partialHash);
+    }
+
+    async lookupCommit(partialHash: string): Promise<CommitWithHash | undefined> {
+        const fullCommitHash = await this.lookupHash(partialHash);
+        return fullCommitHash !== undefined ? this.objects.readCommit(fullCommitHash) : undefined;
+    }
+
+    async containsHash(partialHash: string): Promise<boolean> {
+        return (await this.lookupHash(partialHash)) !== undefined;
+    }
+
+    /**
+     * Add tags to log (array of Commits)
+     */
+    public async addTags(commits: CommitWithHash[]): Promise<CommitWithTags[]> {
+        const tags = await this.readTags();
+        return commits.map(commit => ({ ...commit, tags: tags[commit.hash] ?? [] }));
+    }
+}

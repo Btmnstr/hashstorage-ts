@@ -1,0 +1,354 @@
+import { commitIterator, makeTreeBlob, ObjectStorage } from "./storage";
+import {
+    Blob,
+    BlobWithURL,
+    blobRepresentsFile,
+    cleanBlob,
+    CommitWithHash,
+    composeCommit,
+    computeTreeHash,
+    EMPTY_COMMIT,
+    EMPTY_ROOT_BLOB,
+    EMPTY_ROOT_HASH,
+    FSNode,
+    fullPath,
+    JSON_MIME,
+    listAllNodesFlat,
+    lookupNode,
+    makeFSNode,
+    MergeStrategy,
+    MergeTrees,
+    Tree,
+    TreeWithURLs,
+    isDirectory,
+} from "./types";
+import {
+    byName,
+    dirname,
+    distinctBy,
+    ensureDirname,
+    isDirectoryWithoutParent,
+    removeLeadingSlashes,
+    resolvePath,
+    sortBy,
+    splitFilePath,
+} from "./utils/path";
+import { sortJson } from "./utils/json";
+
+/**
+ * The Repository object represents the commit log and
+ * directory structures for all files of an organization.
+ */
+export class BaseRepository {
+    protected modified: Map<string, Tree>;
+
+    constructor(
+        public readonly identifier: string,
+        public readonly storage: ObjectStorage,
+        public treeHash: string = EMPTY_ROOT_HASH
+    ) {
+        this.modified = new Map<string, Tree>();
+    }
+
+    /**
+     * This wraps the "readTree" operation, allowing it to fetch modified but yet
+     *unsaved/uncommited/unpushed directories from the repository.
+     */
+    protected async readTree(blob: Blob): Promise<Tree> {
+        try {
+            const dirPath = ensureDirname(removeLeadingSlashes(blob.name));
+            const modification = this.modified.get(dirPath);
+            return modification === undefined
+                ? await this.storage.readTree(blob.hash)
+                : modification;
+        } catch (e) {
+            return [];
+        }
+    }
+
+    public async root(treeHash?: string): Promise<FSNode> {
+        try {
+            const rootBlob = { name: "/", hash: treeHash ?? this.treeHash, mime: JSON_MIME };
+            return makeFSNode(this.readTree.bind(this), rootBlob);
+        } catch (e) {
+            return makeFSNode(this.readTree.bind(this), EMPTY_ROOT_BLOB);
+        }
+    }
+
+    public async rootTreeHash(): Promise<string> {
+        // In order to get the hash for the potentially modified root tree,
+        // let ObjectStorage create a blob for it.
+        return computeTreeHash(await (await this.root(this.treeHash)).contents());
+    }
+
+    public async isModified(): Promise<boolean> {
+        return (await this.rootTreeHash()) !== this.treeHash;
+    }
+
+    /**
+     * Find a Tree (directory, list of Blobs) by directory path
+     *
+     * NOTE: Always succeeds (maybe not correct?) but returns an
+     * empty array if the path doesn't exist.
+     */
+    public async lookupTree(dirPath: string): Promise<TreeWithURLs> {
+        dirPath = ensureDirname(removeLeadingSlashes(dirPath));
+        const node = await lookupNode(await this.root(this.treeHash), dirPath);
+        const tree = node !== undefined ? await node.contents() : [];
+        return this.storage.treeWithURLs(tree);
+    }
+
+    /**
+     * Find a Blob by path (directories + filename)
+     *
+     * Returns the Blob if found, undefined otherwise.
+     */
+    public async lookupFile(filePath: string): Promise<BlobWithURL | undefined> {
+        const result = await lookupNode(await this.root(this.treeHash), filePath);
+        return result !== undefined ? await this.storage.blobWithURL(result) : undefined;
+    }
+
+    /**
+     * Lookup a commit by its hash.
+     */
+    async lookupCommit(partialHash: string): Promise<CommitWithHash | undefined> {
+        const fullCommitHash = await this.storage.findHash(partialHash);
+        return fullCommitHash !== undefined ? this.storage.readCommit(fullCommitHash) : undefined;
+    }
+
+    /**
+     * Return a flat list of all Blobs with URLs, including Blobs representing directories.
+     *
+     * Filenames include the full path from the 'dirPath' forward.
+     * If 'recursive' is true, files and directories from all subdirectories are included.
+     */
+    public async listAllNodes(
+        dirPath: string = "/",
+        recursive: boolean = true
+    ): Promise<TreeWithURLs> {
+        // Starting from some sub-directory
+        dirPath = ensureDirname(resolvePath(dirPath));
+        const treeNode = await lookupNode(await this.root(this.treeHash), dirPath);
+        // If the node couldn't be found, return an empty array
+        if (treeNode === undefined) return [];
+
+        const blobs = recursive
+            ? await listAllNodesFlat(treeNode, dirPath.replace(treeNode.name, ""))
+            : (await treeNode.contents()).map(node => fullPath([dirPath, node]));
+
+        const blobsWithURLs = await this.storage.treeWithURLs(blobs);
+        // TODO: Find out why the same node may occur twice in the listing
+        return sortBy(
+            byName,
+            distinctBy(b => `${b.name}#${b.hash}`, blobsWithURLs)
+        );
+    }
+
+    /**
+     * Return a flat list of Blobs with URLs, only including Blobs representing files.
+     * (No directories.)
+     *
+     * Filenames include the full path from the 'dirPath' forward.
+     * If 'recursive' is true, files from all subdirectories are included.
+     */
+    public async listAllFiles(
+        dirPath: string = "",
+        recursive: boolean = true
+    ): Promise<TreeWithURLs> {
+        return (await this.listAllNodes(dirPath, recursive)).filter(blobRepresentsFile);
+    }
+
+    /**
+     * NOTE: Use full filepath, e.g. 'event-uuid/screen_0/slot_0' or 'uploads/my-fav-file.ext'
+     *
+     * 1. Add the file contents (data) to the object storage, resulting in a blob
+     * 2. Add the blob (file-entry) to the directory specified in the file-path
+     * 3. Return the resulting root blob
+     */
+    public async addFile(filePath: string, data: Buffer, mimeType?: string): Promise<FSNode> {
+        const [dirPath, fileName] = splitFilePath(filePath);
+        const newBlob = await this.storage.addFile(fileName, data, mimeType);
+        return this.addBlobToPath(dirPath, newBlob);
+    }
+
+    public async addJsonFile(filePath: string, any: any): Promise<FSNode> {
+        const data = Buffer.from(JSON.stringify(sortJson(any)));
+        return this.addFile(filePath, data, JSON_MIME);
+    }
+
+    public async remove(filePath: string): Promise<void> {
+        const [dirPath, fileName] = splitFilePath(filePath);
+        const existingTree = await this.lookupTree(dirPath);
+        const updatedTree = existingTree.filter(b => b.name !== fileName);
+        this.modified.set(dirPath, updatedTree);
+
+        if (!isDirectoryWithoutParent(dirPath)) {
+            // Update the parent dir if not already in the root dir
+            const [newTreeBlob, _] = makeTreeBlob(dirPath, updatedTree);
+            const parentDir = ensureDirname(dirname(dirPath));
+            await this.addBlobToPath(parentDir, newTreeBlob);
+        }
+    }
+
+    public async move(oldPath: string, newPath: string): Promise<void> {
+        const blob = await this.lookupFile(oldPath);
+        if (blob === undefined) return;
+        if (isDirectory(blob)) {
+            // Recursively move contents
+            const contents = await this.listAllNodes(oldPath);
+            for (const node of contents) {
+                if (node.name === oldPath) continue;
+                const subpath = node.name.replace(oldPath, newPath);
+                await this.move(node.name, subpath);
+            }
+            // After moving all contents, remove original dir
+            await this.remove(oldPath);
+        } else {
+            const [newDir, newFileName] = splitFilePath(newPath);
+            await this.remove(oldPath);
+            await this.addBlobToPath(newDir, { ...blob, name: newFileName });
+        }
+    }
+
+    public async insertTree(
+        destination: string,
+        tree: Tree,
+        mergeTrees: MergeTrees = MergeStrategy.addOrReplaceFiles
+    ): Promise<void> {
+        for (const blob of distinctBy(byName, tree)) {
+            // Move any parts of the path from blob.name to "destination"
+            await this.addBlobToPath(destination, blob, mergeTrees);
+        }
+    }
+
+    public async commitTree(
+        previousCommitHash: string | null,
+        email: string,
+        message?: string,
+        forceCommit?: boolean
+    ): Promise<CommitWithHash | undefined> {
+        const newRootHash = await this.rootTreeHash();
+        if (forceCommit !== true && newRootHash === this.treeHash) {
+            // Nothing to commmit
+            console.log("*** No changes to commit");
+            return undefined;
+        }
+
+        // Add the modified dirs to the object storage
+        await this.addModifiedDirs();
+
+        // Compose and write commit
+        const commit = composeCommit(email, newRootHash, previousCommitHash, message);
+        return this.storage.writeCommit(commit);
+    }
+
+    /* ============================================================= */
+
+    /**
+     * NOTE: Don't use this! Should be protected but it's used in unit tests.
+     * Only used internally and for unittesting
+     */
+    async addBlobToPath(
+        dirPath: string,
+        newBlob: Blob,
+        mergeTrees: MergeTrees = MergeStrategy.addOrReplaceFiles
+    ): Promise<FSNode> {
+        // Parent dir is defined by calling "dirname()" on the combined name,
+        // the directory path plus the file path.
+        // TODO: there should be some kind of "resolvePath" here, making sure that
+        // a full path in the blob.name isn't added on top of a full dirPath
+
+        dirPath = ensureDirname(
+            removeLeadingSlashes(dirname(ensureDirname(dirPath) + newBlob.name))
+        );
+        newBlob = cleanBlob(newBlob);
+
+        const existingTree = await this.lookupTree(dirPath);
+        const updatedTree = mergeTrees(existingTree, [newBlob]);
+
+        const oldHash = computeTreeHash(existingTree);
+        const newHash = computeTreeHash(updatedTree);
+
+        if (oldHash !== newHash) {
+            // Save the modification, with full path for each file
+            this.modified.set(dirPath, updatedTree);
+        }
+
+        const [newTreeBlob, _] = makeTreeBlob(dirPath, updatedTree);
+        if (isDirectoryWithoutParent(dirPath)) {
+            // At the root; return the new root node
+            return await makeFSNode(this.readTree.bind(this), newTreeBlob);
+        }
+
+        // Then, recursively update the parent dir
+        const parentDir = dirname(dirPath);
+        return await this.addBlobToPath(parentDir, newTreeBlob);
+    }
+
+    /**
+     * Add all modified directories (arrays of blobs) to the object storage.
+     * NOTE: Internal use only!
+     */
+    async addModifiedDirs(): Promise<Blob | undefined> {
+        const newDirBlobs = new Map<string, Blob>();
+        let root: Blob | undefined = undefined;
+        for (const [path, tree] of this.modified.entries()) {
+            const dirBlob = await this.storage.addTree(path, tree);
+            newDirBlobs.set(path, dirBlob);
+            if (isDirectoryWithoutParent(path)) root = dirBlob;
+        }
+        return root;
+    }
+}
+
+/**
+ * The Repository object represents the commit log and
+ * directory structures for all files of an organization.
+ */
+export class Repository extends BaseRepository {
+    public readonly headCommit: CommitWithHash;
+
+    constructor(
+        public readonly identifier: string,
+        public readonly storage: ObjectStorage,
+        headCommit_: CommitWithHash | null
+    ) {
+        super(identifier, storage, headCommit_?.tree ?? EMPTY_ROOT_HASH);
+        this.headCommit = headCommit_ === null ? EMPTY_COMMIT : headCommit_;
+    }
+
+    /**
+     * Compose a commit for the current Repository changes,
+     * potentially adding a message, and write it to this objects
+     * storage
+     */
+    public async commit(email: string, message?: string): Promise<Repository> {
+        const prevCommitHash = this.headCommit.hash;
+        const commit = await this.commitTree(prevCommitHash, email, message);
+        if (commit === undefined) {
+            // Nothing to commmit
+            return this;
+        }
+        // Return a new repo based from the new commit
+        return new Repository(this.identifier, this.storage, commit);
+    }
+
+    /**
+     * Return an array of Commits, i.e. the log in Git terms.
+     */
+    public async *log(): AsyncIterable<CommitWithHash> {
+        for await (const commit of commitIterator(this.storage, this.headCommit)) {
+            if (commit === undefined || commit.hash === EMPTY_COMMIT.hash) break;
+            yield commit;
+        }
+    }
+
+    public async stepBack(): Promise<Repository | null> {
+        if (this.headCommit.prev === null) return null;
+        try {
+            const prevCommit = await this.storage.readCommit(this.headCommit.prev);
+            return new Repository(this.identifier, this.storage, prevCommit);
+        } catch (e) {}
+        return null;
+    }
+}
