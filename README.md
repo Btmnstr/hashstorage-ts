@@ -81,10 +81,9 @@ new LocalFSOperations("/path/to/storage")
 
 // In-memory (for testing)
 new MemoryFSOperations()
-
-// Cloud storage (requires @azure/storage-blob)
-// new CloudFSOperations(accountURL, account, container, key, cdnURL)
 ```
+
+**Cloud Storage**: See [Cloud Storage Examples](#cloud-storage-examples) below for Azure, Google Cloud, AWS S3, Cloudflare R2, and Backblaze B2.
 
 ### Tagging
 
@@ -94,6 +93,120 @@ Tag important commits:
 await storage.addTag(commit, "v1.0.0");
 const tagged = await storage.getRepository("my-repo", "v1.0.0");
 ```
+
+## Cloud Storage Examples
+
+HashStorage can work with any cloud storage provider by implementing the `Operations` interface. The package includes example implementations for common providers:
+
+### Azure Blob Storage
+
+See [examples/operations-azure.ts](./examples/operations-azure.ts) for a complete implementation.
+
+```typescript
+import { AzureBlobOperations } from './examples/operations-azure';
+
+const ops = new AzureBlobOperations(
+  'https://myaccount.blob.core.windows.net',
+  'myaccount',
+  'mycontainer',
+  'accountkey'
+);
+const storage = new HashStorage(ops);
+```
+
+**Installation**: `npm install @azure/storage-blob`
+
+### Google Cloud Storage
+
+See [examples/operations-gcs.ts](./examples/operations-gcs.ts) for a complete implementation.
+
+```typescript
+import { GoogleCloudStorageOperations } from './examples/operations-gcs';
+
+const ops = new GoogleCloudStorageOperations('my-bucket-name');
+const storage = new HashStorage(ops);
+```
+
+**Installation**: `npm install @google-cloud/storage`
+
+**Authentication**: Set `GOOGLE_APPLICATION_CREDENTIALS` environment variable to your service account key file.
+
+### AWS S3
+
+See [examples/operations-s3.ts](./examples/operations-s3.ts) for a complete implementation.
+
+```typescript
+import { S3Operations } from './examples/operations-s3';
+
+const ops = new S3Operations({
+  region: 'us-east-1',
+  bucket: 'my-bucket',
+  credentials: {
+    accessKeyId: 'YOUR_ACCESS_KEY',
+    secretAccessKey: 'YOUR_SECRET_KEY',
+  }
+});
+const storage = new HashStorage(ops);
+```
+
+**Installation**: `npm install @aws-sdk/client-s3 @aws-sdk/s3-request-presigner`
+
+### Cloudflare R2
+
+Cloudflare R2 is S3-compatible. Use the same `S3Operations` class with a custom endpoint:
+
+```typescript
+const ops = new S3Operations({
+  region: 'auto',
+  bucket: 'my-bucket',
+  endpoint: 'https://ACCOUNT_ID.r2.cloudflarestorage.com',
+  credentials: {
+    accessKeyId: 'YOUR_R2_ACCESS_KEY_ID',
+    secretAccessKey: 'YOUR_R2_SECRET_ACCESS_KEY',
+  }
+});
+```
+
+**Benefits**: Free egress, $0.015/GB storage
+
+### Backblaze B2
+
+Backblaze B2 is S3-compatible. Use the same `S3Operations` class with a custom endpoint:
+
+```typescript
+const ops = new S3Operations({
+  region: 'us-west-000',
+  bucket: 'my-bucket',
+  endpoint: 'https://s3.us-west-000.backblazeb2.com',
+  credentials: {
+    accessKeyId: 'YOUR_B2_KEY_ID',
+    secretAccessKey: 'YOUR_B2_APPLICATION_KEY',
+  }
+});
+```
+
+**Benefits**: Free egress via CDN partners, low-cost storage
+
+### Custom Implementations
+
+To implement your own storage backend, implement the `Operations` interface:
+
+```typescript
+interface Operations {
+  mkdir(dirPath: string): Promise<void>;
+  listFiles(dirPath: string): Promise<string[]>;
+  readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer>;
+  writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void>;
+  composeAccessURL(objectPath: string): Promise<string>;
+}
+```
+
+**Note**: The example implementations are minimal starting points. For production use, consider adding:
+- Error handling and retries
+- Connection pooling
+- Monitoring and logging
+- Rate limiting
+- Cost optimization
 
 ## API Documentation
 
@@ -197,7 +310,10 @@ npm run build
 
 ## Optional Dependencies
 
-- `@azure/storage-blob` - For cloud storage support
+Cloud storage SDKs (install only what you need):
+- `@azure/storage-blob` - For Azure Blob Storage
+- `@google-cloud/storage` - For Google Cloud Storage
+- `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` - For AWS S3, Cloudflare R2, or Backblaze B2
 
 ## License
 

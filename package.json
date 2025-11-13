@@ -62,14 +62,6 @@
   "dependencies": {
     "glob": "^10.3.10"
   },
-  "peerDependencies": {
-    "@azure/storage-blob": "^12.17.0"
-  },
-  "peerDependenciesMeta": {
-    "@azure/storage-blob": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@types/jest": "^29.5.12",
     "@types/node": "^20.11.26",

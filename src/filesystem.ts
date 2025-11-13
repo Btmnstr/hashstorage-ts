@@ -6,21 +6,9 @@ import * as fs from "fs/promises";
 import { distinct, removeLeadingSlashes } from "./utils/path";
 import { JSON_MIME } from "./types";
 import { glob } from "glob";
-// Cloud/Azure
-// Optional dependency - only required for CloudFSOperations
-// import {
-//     BlobServiceClient,
-//     ContainerClient,
-//     StorageSharedKeyCredential,
-//     BlobHTTPHeaders,
-// } from "@azure/storage-blob";
 
 /*
  * FILE SYSTEM INTERFACE
- * with two implementations
- *
- *  - local filesystem (e.g. files somewhere in `/tmp/` or whereever)
- *  - Azure cloud "blob storage"
  */
 
 export interface Operations {
@@ -54,6 +42,22 @@ export interface Operations {
      */
     composeAccessURL(objectPath: string): Promise<string>;
 }
+
+/*
+ * CLOUD STORAGE OPERATIONS
+ *
+ * For cloud storage implementations (Azure, GCS, AWS S3, Cloudflare R2, Backblaze B2),
+ * see the example implementations in the examples/ directory:
+ *
+ *   - examples/operations-azure.ts for Azure Blob Storage
+ *   - examples/operations-gcs.ts for Google Cloud Storage
+ *   - examples/operations-s3.ts for AWS S3, Cloudflare R2, or Backblaze B2
+ *
+ * These examples show how to implement the Operations interface for each provider.
+ * Copy and adapt them to your needs, or use them as-is.
+ *
+ * See the README for installation instructions and usage examples.
+ */
 
 /**
  * Implement the file system Operations for a local in-memory filesystem (no persistance).
@@ -149,108 +153,6 @@ export class LocalFSOperations implements Operations {
         // end-point!
         return ["", "assets", removeLeadingSlashes(objectPath)].join("/");
     }
-}
-
-// CloudFSOperations requires @azure/storage-blob as optional peer dependency
-// Uncomment and install @azure/storage-blob to use cloud storage:
-//
-// export class CloudFSOperations implements Operations {
-//     containerClient: ContainerClient;
-//     cdnURL: string;
-//     private assetsRootDir: string = "/";
-//     private validCdnUrl = new Map<string, boolean>();
-//
-//     constructor(
-//         accountURL: string,
-//         account: string,
-//         container: string,
-//         accountKey: string,
-//         cdnURL: string
-//     ) {
-//         const blobServiceClient = new BlobServiceClient(
-//             accountURL,
-//             new StorageSharedKeyCredential(account, accountKey)
-//         );
-//         this.cdnURL = cdnURL;
-//         this.containerClient = blobServiceClient.getContainerClient(container);
-//     }
-//
-//     async mkdir(_dirPath: string): Promise<void> {
-//         return;
-//     }
-//
-//     async listFiles(dirPath: string): Promise<string[]> {
-//         const prefix = ensureDirname(removeLeadingSlashes(dirPath));
-//         const blobs = this.containerClient.listBlobsFlat({ prefix });
-//         const files: string[] = [];
-//         for await (let blob of blobs) {
-//             files.push(this.assetsRootDir + blob.name);
-//         }
-//         return files;
-//     }
-//
-//     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
-//         const blobClient = this.containerClient.getBlobClient(
-//             `${this.assetsRootDir}${removeLeadingSlashes(filePath)}`
-//         );
-//         if (position !== undefined && length !== undefined) {
-//             let buffer = Buffer.alloc(length);
-//             return blobClient.downloadToBuffer(buffer, position, length);
-//         }
-//         return blobClient.downloadToBuffer();
-//     }
-//
-//     async writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void> {
-//         const blockBlobClient = this.containerClient.getBlockBlobClient(
-//             `${this.assetsRootDir}${removeLeadingSlashes(filePath)}`
-//         );
-//         const headers: BlobHTTPHeaders = {
-//             blobContentType: mimeType,
-//             blobCacheControl: "public,immutable,max-age=31536000", // 1 year
-//         };
-//
-//         // If the file doesn't already exist, upload it once
-//         await blockBlobClient.upload(data, data.length, {
-//             blobHTTPHeaders: headers,
-//         });
-//     }
-//
-//     async composeAccessURL(objectPath: string): Promise<string> {
-//         // TODO: Maybe actually use the azure api for the correct URL?
-//         const objectUrl = `${this.containerClient.url}/${removeLeadingSlashes(objectPath)}`;
-//         if (this.cdnURL === undefined)
-//             return objectUrl;
-//
-//         const cdnURL = `${this.cdnURL}/${removeLeadingSlashes(objectPath)}`
-//         if (this.validCdnUrl.has(objectPath)) {
-//             if(this.validCdnUrl.get(objectPath))
-//                 return cdnURL;
-//             return objectUrl;
-//         }
-//
-//         try {
-//             await fetch(cdnURL, { headers: { range: 'bytes=0-100'} });
-//             console.log(cdnURL + " exists");
-//             this.validCdnUrl.set(objectPath, true);
-//             return cdnURL;
-//         }
-//         catch (_e) {
-//             this.validCdnUrl.set(objectPath, false);
-//         }
-//         return objectUrl;
-//     }
-// }
-
-// Stub class for CloudFSOperations when Azure SDK is not available
-export class CloudFSOperations implements Operations {
-    constructor(..._args: any[]) {
-        throw new Error("CloudFSOperations requires @azure/storage-blob. Install it with: npm install @azure/storage-blob");
-    }
-    async mkdir(_dirPath: string): Promise<void> { throw new Error("Not implemented"); }
-    async listFiles(_dirPath: string): Promise<string[]> { throw new Error("Not implemented"); }
-    async readBuffer(_filePath: string, _position?: number, _length?: number): Promise<Buffer> { throw new Error("Not implemented"); }
-    async writeBuffer(_filePath: string, _data: Buffer, _mimeType: string): Promise<void> { throw new Error("Not implemented"); }
-    async composeAccessURL(_objectPath: string): Promise<string> { throw new Error("Not implemented"); }
 }
 
 export class LocalWithROBackingFSOperations implements Operations {

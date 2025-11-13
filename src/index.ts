@@ -46,12 +46,13 @@ export type { Operations } from "./filesystem";
 /**
  * Filesystem operation implementations
  * @public
+ *
+ * For cloud storage (Azure, GCS, AWS S3, R2, B2), see examples/ directory
  */
 export {
 	MemoryFSOperations,
 	JsonInMemoryFSOperations,
 	LocalFSOperations,
-	CloudFSOperations,
 	LocalWithROBackingFSOperations,
 } from "./filesystem";
 
