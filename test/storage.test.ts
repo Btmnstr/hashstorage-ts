@@ -1,7 +1,7 @@
 import {
     Blob,
-    blobsByHash,
-    blobsByName,
+    blobMapByHash,
+    blobMapByName,
     composeCommit,
     computeHash,
     computeTreeHash,
@@ -14,8 +14,8 @@ import { ObjectStorage, RootStorage } from "../src/filestorage";
 import { HashStorage } from "../src/hashstorage";
 import { Repository } from "../src/repository";
 import {
-    basename,
-    dirname,
+    unixBasename,
+    unixDirname,
     distinct,
     ensureDirname,
     first,
@@ -75,15 +75,15 @@ describe("Asset Storage helpers", function () {
         expect(isDirectoryName("dir/dir/dir/")).toBe(true);
     });
 
-    test("should handle dirname()", function () {
-        expect(dirname("/this/path/")).toBe("/this");
-        expect(dirname("this/path/")).toBe("this");
-        expect(dirname("/this/file")).toBe("/this");
-        expect(dirname("/this/")).toBe("/");
-        expect(dirname("this/")).toBe("");
-        expect(dirname("this")).toBe("");
-        expect(dirname("/")).toBe("/");
-        expect(dirname("")).toBe("");
+    test("should handle unixDirname()", function () {
+        expect(unixDirname("/this/path/")).toBe("/this");
+        expect(unixDirname("this/path/")).toBe("this");
+        expect(unixDirname("/this/file")).toBe("/this");
+        expect(unixDirname("/this/")).toBe("/");
+        expect(unixDirname("this/")).toBe("");
+        expect(unixDirname("this")).toBe("");
+        expect(unixDirname("/")).toBe("/");
+        expect(unixDirname("")).toBe("");
     });
 
     test("should handle firstDir()", function () {
@@ -96,16 +96,16 @@ describe("Asset Storage helpers", function () {
         expect(firstDir("")).toBe("/");
     });
 
-    test("should handle basename()", function () {
-        expect(basename("/this/path/")).toBe("path");
-        expect(basename("/this/file")).toBe("file");
-        expect(basename("/this")).toBe("this");
-        expect(basename("/this/")).toBe("this");
-        expect(basename("this/")).toBe("this");
-        expect(basename("this\\")).toBe("this");
-        expect(basename("this")).toBe("this");
-        expect(basename("/")).toBe("/");
-        expect(basename("")).toBe("");
+    test("should handle unixBasename()", function () {
+        expect(unixBasename("/this/path/")).toBe("path");
+        expect(unixBasename("/this/file")).toBe("file");
+        expect(unixBasename("/this")).toBe("this");
+        expect(unixBasename("/this/")).toBe("this");
+        expect(unixBasename("this/")).toBe("this");
+        expect(unixBasename("this\\")).toBe("this");
+        expect(unixBasename("this")).toBe("this");
+        expect(unixBasename("/")).toBe("/");
+        expect(unixBasename("")).toBe("");
     });
 
     test("should allow splitting filename from dirs", function () {
@@ -139,7 +139,7 @@ describe("Asset Storage helpers", function () {
 
     test("should arrange blobs of a tree as dict by hash", function (done) {
         makeTree(new ObjectStorage(NOOPS), 3).then(tree => {
-            const groupedByHash = blobsByHash(tree);
+            const groupedByHash = blobMapByHash(tree);
             const allHashes = tree.map(blob => blob.hash);
 
             expect([...groupedByHash.keys()]).toEqual(allHashes);
@@ -150,7 +150,7 @@ describe("Asset Storage helpers", function () {
 
     test("should arrange blobs of a tree as dict by name", function (done) {
         makeTree(new ObjectStorage(NOOPS), 3).then(tree => {
-            const treeAsDictByName = blobsByName(tree);
+            const treeAsDictByName = blobMapByName(tree);
             const allNames = tree.map(blob => blob.name);
 
             expect([...treeAsDictByName.keys()]).toEqual(allNames);
@@ -161,7 +161,7 @@ describe("Asset Storage helpers", function () {
 
     test("should revert a dict of blobs into a tree", function (done) {
         makeTree(new ObjectStorage(NOOPS), 3).then(tree => {
-            const treeAsDictByName = blobsByName(tree);
+            const treeAsDictByName = blobMapByName(tree);
             const restoredTree = [...treeAsDictByName.values()];
             expect(tree).toEqual(restoredTree);
             done();
@@ -425,7 +425,7 @@ describe("Storage interface USING REPOSITORY", () => {
 
         const newFileList = await repo.listAllFiles("/dir");
         expect(newFileList).toHaveLength(2);
-        expect(newFileList.map(({ name }) => basename(name))).toEqual([
+        expect(newFileList.map(({ name }) => unixBasename(name))).toEqual([
             "first_file",
             "second_file",
         ]);

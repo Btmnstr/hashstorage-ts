@@ -1,5 +1,5 @@
 import {
-    blobRepresentsDirectory,
+    isBlobDirectory,
     cleanTree,
     CommitWithHash,
     EMPTY_ROOT_HASH,
@@ -25,8 +25,8 @@ describe("Repository (Empty)", function () {
     });
 
     test("should return an empty tree as root Tree", async function () {
-        expect(await repo.lookupTree("/")).toEqual([]);
-        expect(await repo.lookupTree("")).toEqual([]);
+        expect(await repo.findTree("/")).toEqual([]);
+        expect(await repo.findTree("")).toEqual([]);
     });
 
     test("should have a valid HEAD commit", async function () {
@@ -51,11 +51,11 @@ describe("Repository (Empty)", function () {
     });
 
     test("should return undefined looking up non-existing files", async function () {
-        expect(await repo.lookupFile("this-file-does-not-exist")).toBe(undefined);
+        expect(await repo.findFile("this-file-does-not-exist")).toBe(undefined);
     });
 
     test("should return undefined when looking up file in non-existing dir", async function () {
-        expect(await repo.lookupFile("non-existing-dir/no-files-here")).toBe(undefined);
+        expect(await repo.findFile("non-existing-dir/no-files-here")).toBe(undefined);
     });
 
     test("should not be considered 'modified'", async function () {
@@ -95,7 +95,7 @@ describe("Repository (non-empty)", function () {
         const storage = new HashStorage(new MockOperations());
         const emptyRepo = new Repository("uuid", storage.objects, null);
         const root = await emptyRepo.root();
-        expect(blobRepresentsDirectory(root)).toBeTruthy();
+        expect(isBlobDirectory(root)).toBeTruthy();
         expect(await emptyRepo.rootTreeHash()).toBe(EMPTY_ROOT_HASH);
     });
 
@@ -142,8 +142,8 @@ describe("Repository (non-empty)", function () {
         // Tag the empty repo
         await storage.addTag(emptyRepo.headCommit, "heut'");
 
-        const repoWithLatestCommit = await storage.getExistingRepository(repo.identifier);
-        const repoWithTag = await storage.getExistingRepository(repo.identifier, "heut'");
+        const repoWithLatestCommit = await storage.findExistingRepository(repo.identifier);
+        const repoWithTag = await storage.findExistingRepository(repo.identifier, "heut'");
         expect(repoWithLatestCommit.headCommit).not.toBe(repoWithTag.headCommit);
 
         const withTag = await storage.getTags(repoWithTag.headCommit);
@@ -212,9 +212,9 @@ describe("Repository list files", function () {
 
     test("should allow finding a node based on path", async function () {
         const { repo } = await setup();
-        const file1 = await repo.lookupFile("/dir/file1");
+        const file1 = await repo.findFile("/dir/file1");
         expect(file1?.name).toBe("file1");
-        const same = await repo.lookupFile("dir/file1");
+        const same = await repo.findFile("dir/file1");
         expect(same?.hash).toBe(file1?.hash);
     });
 });
@@ -225,7 +225,7 @@ describe("Repository modify contents", function () {
         const storage = new HashStorage(mockOps);
         const rootTree = await makeTree(storage.objects, 5);
         const orgId = "uuid-org";
-        const repo = await storage.getRepository(orgId, "email");
+        const repo = await storage.findOrCreateRepository(orgId, "email");
         return { mockOps, orgId, storage, rootTree, repo };
     };
 
@@ -386,7 +386,7 @@ describe("Repository modify contents", function () {
         const reducedRepo = await originalRepo.commit("email");
         await storage.pushRepository(reducedRepo);
 
-        const latest = await storage.getExistingRepository(repo.identifier);
+        const latest = await storage.findExistingRepository(repo.identifier);
         expect((await latest.listAllFiles("/")).map(byName)).toEqual(["/dir/file2"]);
     });
 

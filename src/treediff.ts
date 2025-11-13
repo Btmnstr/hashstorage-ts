@@ -1,5 +1,5 @@
-import { byDirname, byName, capitalizeFirst, dirname, withHash } from "./utils/path";
-import { blobsByHash, blobsByName, blobRepresentsFile, Tree } from "./types";
+import { byDirname, byName, capitalizeFirst, unixDirname, withHash } from "./utils/path";
+import { blobMapByHash, blobMapByName, isBlobFile, Tree } from "./types";
 
 export type TreeDiff = {
 	added: Tree;
@@ -11,10 +11,10 @@ export type TreeDiff = {
 };
 
 function treeStats(tree: Tree) {
-	//const hashes = blobsByHash(tree.filter(blobRepresentsFile));
-	//const names = blobsByName(tree.filter(blobRepresentsFile));
-	const hashes = blobsByHash(tree);
-	const names = blobsByName(tree);
+	//const hashes = blobMapByHash(tree.filter(isBlobFile));
+	//const names = blobMapByName(tree.filter(isBlobFile));
+	const hashes = blobMapByHash(tree);
+	const names = blobMapByName(tree);
 	const counts = Object.assign(
 		{},
 		...tree.map(blob => ({
@@ -40,20 +40,20 @@ export function compareTrees(prevTree: Tree, currTree: Tree): TreeDiff {
 		blob =>
 			old.hashes.has(blob.hash) &&
 			old.counts[blob.hash] === cur.counts[blob.hash] &&
-			!prevTree.filter(withHash(blob.hash)).map(byDirname).includes(dirname(blob.name))
+			!prevTree.filter(withHash(blob.hash)).map(byDirname).includes(unixDirname(blob.name))
 	);
 
 	const renamed = currTree.filter(
 		blob =>
 			old.hashes.has(blob.hash) &&
 			old.counts[blob.hash] === cur.counts[blob.hash] &&
-			prevTree.filter(withHash(blob.hash)).map(byDirname).includes(dirname(blob.name)) &&
+			prevTree.filter(withHash(blob.hash)).map(byDirname).includes(unixDirname(blob.name)) &&
 			!prevTree.filter(withHash(blob.hash)).map(byName).includes(blob.name)
 	);
 
 	const linked = currTree.filter(
 		blob =>
-			blobRepresentsFile(blob) &&
+			isBlobFile(blob) &&
 			old.hashes.has(blob.hash) &&
 			!old.names.has(blob.name) &&
 			old.counts[blob.hash] < cur.counts[blob.hash]
@@ -61,7 +61,7 @@ export function compareTrees(prevTree: Tree, currTree: Tree): TreeDiff {
 
 	const deleted = prevTree.filter(
 		blob =>
-			blobRepresentsFile(blob) &&
+			isBlobFile(blob) &&
 			!cur.names.has(blob.name) &&
 			(cur.counts[blob.hash] ?? 0) === 0
 	);

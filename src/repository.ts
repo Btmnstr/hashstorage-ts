@@ -2,7 +2,7 @@ import { commitIterator, makeTreeBlob, ObjectStorage } from "./filestorage";
 import {
     Blob,
     BlobWithURL,
-    blobRepresentsFile,
+    isBlobFile,
     cleanBlob,
     CommitWithHash,
     composeCommit,
@@ -14,7 +14,7 @@ import {
     fullPath,
     JSON_MIME,
     listAllNodesFlat,
-    lookupNode,
+    findNode,
     makeFSNode,
     MergeStrategy,
     MergeTrees,
@@ -24,7 +24,7 @@ import {
 } from "./types";
 import {
     byName,
-    dirname,
+    unixDirname,
     distinctBy,
     ensureDirname,
     isDirectoryWithoutParent,
@@ -37,7 +37,7 @@ import { sortJson } from "./utils/json";
 
 /**
  * The Repository object represents the commit log and
- * directory structures for all files of an organization.
+ * directory structures for all files of a repository.
  * @internal
  */
 export class BaseRepository {
@@ -92,9 +92,9 @@ export class BaseRepository {
      * NOTE: Always succeeds (maybe not correct?) but returns an
      * empty array if the path doesn't exist.
      */
-    public async lookupTree(dirPath: string): Promise<TreeWithURLs> {
+    public async findTree(dirPath: string): Promise<TreeWithURLs> {
         dirPath = ensureDirname(removeLeadingSlashes(dirPath));
-        const node = await lookupNode(await this.root(this.treeHash), dirPath);
+        const node = await findNode(await this.root(this.treeHash), dirPath);
         const tree = node !== undefined ? await node.contents() : [];
         return this.storage.treeWithURLs(tree);
     }
@@ -104,15 +104,15 @@ export class BaseRepository {
      *
      * Returns the Blob if found, undefined otherwise.
      */
-    public async lookupFile(filePath: string): Promise<BlobWithURL | undefined> {
-        const result = await lookupNode(await this.root(this.treeHash), filePath);
+    public async findFile(filePath: string): Promise<BlobWithURL | undefined> {
+        const result = await findNode(await this.root(this.treeHash), filePath);
         return result !== undefined ? await this.storage.blobWithURL(result) : undefined;
     }
 
     /**
-     * Lookup a commit by its hash.
+     * Find a commit by its hash.
      */
-    async lookupCommit(partialHash: string): Promise<CommitWithHash | undefined> {
+    async findCommit(partialHash: string): Promise<CommitWithHash | undefined> {
         const fullCommitHash = await this.storage.findHash(partialHash);
         return fullCommitHash !== undefined ? this.storage.readCommit(fullCommitHash) : undefined;
     }
@@ -129,7 +129,7 @@ export class BaseRepository {
     ): Promise<TreeWithURLs> {
         // Starting from some sub-directory
         dirPath = ensureDirname(resolvePath(dirPath));
-        const treeNode = await lookupNode(await this.root(this.treeHash), dirPath);
+        const treeNode = await findNode(await this.root(this.treeHash), dirPath);
         // If the node couldn't be found, return an empty array
         if (treeNode === undefined) return [];
 
@@ -156,7 +156,7 @@ export class BaseRepository {
         dirPath: string = "",
         recursive: boolean = true
     ): Promise<TreeWithURLs> {
-        return (await this.listAllNodes(dirPath, recursive)).filter(blobRepresentsFile);
+        return (await this.listAllNodes(dirPath, recursive)).filter(isBlobFile);
     }
 
     /**
@@ -179,20 +179,20 @@ export class BaseRepository {
 
     public async remove(filePath: string): Promise<void> {
         const [dirPath, fileName] = splitFilePath(filePath);
-        const existingTree = await this.lookupTree(dirPath);
+        const existingTree = await this.findTree(dirPath);
         const updatedTree = existingTree.filter(b => b.name !== fileName);
         this.modified.set(dirPath, updatedTree);
 
         if (!isDirectoryWithoutParent(dirPath)) {
             // Update the parent dir if not already in the root dir
             const [newTreeBlob, _] = makeTreeBlob(dirPath, updatedTree);
-            const parentDir = ensureDirname(dirname(dirPath));
+            const parentDir = ensureDirname(unixDirname(dirPath));
             await this.addBlobToPath(parentDir, newTreeBlob);
         }
     }
 
     public async move(oldPath: string, newPath: string): Promise<void> {
-        const blob = await this.lookupFile(oldPath);
+        const blob = await this.findFile(oldPath);
         if (blob === undefined) return;
         if (isDirectory(blob)) {
             // Recursively move contents
@@ -260,11 +260,11 @@ export class BaseRepository {
         // a full path in the blob.name isn't added on top of a full dirPath
 
         dirPath = ensureDirname(
-            removeLeadingSlashes(dirname(ensureDirname(dirPath) + newBlob.name))
+            removeLeadingSlashes(unixDirname(ensureDirname(dirPath) + newBlob.name))
         );
         newBlob = cleanBlob(newBlob);
 
-        const existingTree = await this.lookupTree(dirPath);
+        const existingTree = await this.findTree(dirPath);
         const updatedTree = mergeTrees(existingTree, [newBlob]);
 
         const oldHash = computeTreeHash(existingTree);
@@ -282,7 +282,7 @@ export class BaseRepository {
         }
 
         // Then, recursively update the parent dir
-        const parentDir = dirname(dirPath);
+        const parentDir = unixDirname(dirPath);
         return await this.addBlobToPath(parentDir, newTreeBlob);
     }
 

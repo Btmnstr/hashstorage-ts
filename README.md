@@ -236,11 +236,11 @@ Functions marked with `@internal` in the documentation may change between minor 
 
 Main storage coordinator:
 
-- `getRepository(name, commitSpec?)` - Get or create repository
+- `findOrCreateRepository(name, commitSpec?)` - Find or create repository
 - `pushCommit(repoId, commit)` - Update repository HEAD
 - `addTag(commit, tag)` - Tag a commit
 - `getTags(commit)` - Get tags for commit
-- `lookupHash(partial)` - Find full hash from partial
+- `findHash(partial)` - Find full hash from partial
 
 ### Repository
 
@@ -252,7 +252,7 @@ Version-controlled file management:
 - `commit(email, message)` - Create commit
 - `log()` - Iterate commit history
 - `listAllFiles(dir)` - List all files
-- `lookupFile(path)` - Find file by path
+- `findFile(path)` - Find file by path
 
 ### Operations
 

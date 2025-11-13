@@ -36,7 +36,7 @@ export function isDirectoryWithoutParent(dirName: string): boolean {
 }
 
 /** Get the basename of a path (last component) */
-export function basename(path: string): string {
+export function unixBasename(path: string): string {
 	path = resolvePath(path);
 	if (["", "/", "./"].includes(path)) return path;
 	path = removeTrailingSlashes(path);
@@ -44,7 +44,7 @@ export function basename(path: string): string {
 }
 
 /** Get the directory name of a path (all but last component) */
-export function dirname(path: string): string {
+export function unixDirname(path: string): string {
 	path = resolvePath(path);
 	const base = path.length > 0 && path[0] === "/" ? "/" : "";
 	if (path.match(/^[^/]+\/?$/)) return base;
@@ -62,8 +62,8 @@ export function firstDir(path: string): string {
 /** Split path into directory and filename */
 export function splitFilePath(fullPath: string): [string, string] {
 	fullPath = resolvePath(fullPath);
-	const dirPath = ensureDirname(removeLeadingSlashes(dirname(fullPath)));
-	const fileName = basename(fullPath);
+	const dirPath = ensureDirname(removeLeadingSlashes(unixDirname(fullPath)));
+	const fileName = unixBasename(fullPath);
 	if (["", "/", "./"].includes(fileName)) return [dirPath, ""];
 	return [dirPath, isDirectoryName(fullPath) ? ensureDirname(fileName) : fileName];
 }
@@ -85,7 +85,7 @@ export function resolvePath(path: string): string {
 /** Check if string matches UUID pattern */
 export function isUUID(str: string): boolean {
 	const pattern = /^[a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-	return pattern.test(basename(str));
+	return pattern.test(unixBasename(str));
 }
 
 /** Remove duplicates from array */
@@ -124,17 +124,17 @@ export function byName<T extends { name: string }>(obj: T): string {
 
 /** Extract dirname from object's name field */
 export function byDirname<T extends { name: string }>(obj: T): string {
-	return dirname(obj.name);
+	return unixDirname(obj.name);
 }
 
 /** Create predicate matching name */
 export function withName<T extends { name: string }>(name: string) {
-	return (obj: T) => basename(obj.name) === basename(name);
+	return (obj: T) => unixBasename(obj.name) === unixBasename(name);
 }
 
 /** Create predicate matching basename */
 export function withBasename<T extends { name: string }>(name: string) {
-	return (obj: T) => basename(obj.name) === basename(name);
+	return (obj: T) => unixBasename(obj.name) === unixBasename(name);
 }
 
 /** Create predicate matching hash */

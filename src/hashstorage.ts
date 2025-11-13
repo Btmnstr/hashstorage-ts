@@ -51,17 +51,17 @@ const TAGS_FILENAME = ".tags";
 
 /**
  * List files in the root "folder" and filter out the ones matching the UUID
- * pattern. These are files representing organizations or users  (repo owners)
- * and contain the corresponding entity's repository HEAD commit hash, which is also
+ * pattern. These are files representing repositories (repo owners)
+ * and contain the corresponding repository's HEAD commit hash, which is also
  * returned.
  * @internal
  */
 export async function allRepoIds(storage: HashStorage): Promise<[string, string][]> {
     const fileListing = await storage.root.listFiles("/");
-    const orgIds = fileListing.filter(isUUID);
-    const heads = await Promise.allSettled(orgIds.map(orgId => storage.root.headHash(orgId)));
+    const repoIds = fileListing.filter(isUUID);
+    const heads = await Promise.allSettled(repoIds.map(repoId => storage.root.headHash(repoId)));
     const headOrUndefined = (res: PromiseSettledResult<string>) => (res.status === "fulfilled" ? res.value : "");
-    return orgIds.map((orgId, index) => [orgId, headOrUndefined(heads[index])]);
+    return repoIds.map((repoId, index) => [repoId, headOrUndefined(heads[index])]);
 }
 
 /**
@@ -78,7 +78,7 @@ export class HashStorage {
     constructor(rootFSops: Operations, objectFSops?: Operations) {
         this.rootStorage = new RootStorage(rootFSops);
         this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops);
-        // FIXME: there really should be one lock per HEAD (repository/organization)
+        // FIXME: there really should be one lock per HEAD (repository)
         this.lock = new Lock();
     }
 
@@ -90,8 +90,8 @@ export class HashStorage {
         return this.objectStorage;
     }
 
-    /** Get existing repository or fail */
-    async getExistingRepository(uniqueRepoName: string, commitSpec?: string): Promise<Repository> {
+    /** Find existing repository or fail */
+    async findExistingRepository(uniqueRepoName: string, commitSpec?: string): Promise<Repository> {
         // Find the HEAD commit hash: either
         //  1. the latest
         //  2. an older commit matching 'commitSpec' using a HASH or a TAG
@@ -113,10 +113,10 @@ export class HashStorage {
         return new Repository(uniqueRepoName, this.objects, headCommit);
     }
 
-    /** Get existing or create a new repository */
-    async getRepository(uniqueRepoName: string, commitSpec?: string): Promise<Repository> {
+    /** Find existing or create a new repository */
+    async findOrCreateRepository(uniqueRepoName: string, commitSpec?: string): Promise<Repository> {
         try {
-            return await this.getExistingRepository(uniqueRepoName, commitSpec);
+            return await this.findExistingRepository(uniqueRepoName, commitSpec);
         } catch (e) {
             // Create a brand new empty repository (previous commit is null)
             return new Repository(uniqueRepoName, this.objects, null);
@@ -185,17 +185,17 @@ export class HashStorage {
         return commit.hash in tags ? tags[commit.hash] : [];
     }
 
-    async lookupHash(partialHash: string): Promise<string | undefined> {
+    async findHash(partialHash: string): Promise<string | undefined> {
         return this.objects.findHash(partialHash);
     }
 
-    async lookupCommit(partialHash: string): Promise<CommitWithHash | undefined> {
-        const fullCommitHash = await this.lookupHash(partialHash);
+    async findCommit(partialHash: string): Promise<CommitWithHash | undefined> {
+        const fullCommitHash = await this.findHash(partialHash);
         return fullCommitHash !== undefined ? this.objects.readCommit(fullCommitHash) : undefined;
     }
 
     async containsHash(partialHash: string): Promise<boolean> {
-        return (await this.lookupHash(partialHash)) !== undefined;
+        return (await this.findHash(partialHash)) !== undefined;
     }
 
     /**

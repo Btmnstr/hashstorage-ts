@@ -89,7 +89,7 @@ const MIME_TYPES: Record<string, string> = {
  * @param filename - The filename to get the MIME type for
  * @returns The MIME type or 'application/octet-stream' if unknown
  */
-export function getMimeType(filename: string): string {
+export function mimeTypeFor(filename: string): string {
     const ext = filename.split('.').pop()?.toLowerCase();
     return ext && MIME_TYPES[ext] ? MIME_TYPES[ext] : 'application/octet-stream';
 }

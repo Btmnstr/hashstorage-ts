@@ -20,15 +20,15 @@ import {
 } from "./types";
 import { Operations } from "./filesystem";
 import {
-    basename,
-    dirname,
+    unixBasename,
+    unixDirname,
     distinct,
     ensureDirname,
     isEmptyObject,
     removeLeadingSlashes,
 } from "./utils/path";
 import { SimpleCache, NoCache } from "./utils/cache";
-import { getMimeType } from "./utils/mime";
+import { mimeTypeFor } from "./utils/mime";
 
 /**
  * The default Mime-type is computed based on the filename extension.
@@ -36,7 +36,7 @@ import { getMimeType } from "./utils/mime";
  * @internal
  */
 export function defaultMimeTypeFor(fileName: string): string {
-    return getMimeType(basename(fileName));
+    return mimeTypeFor(unixBasename(fileName));
 }
 
 const MAX_CACHED_FILE_SIZE: number = 1024 * 512; // 0.5 Mb
@@ -46,7 +46,7 @@ const MAX_CACHED_FILE_SIZE: number = 1024 * 512; // 0.5 Mb
  * @internal
  */
 export function makeFileBlob(filename: string, data: Buffer, mimeType: string): [Blob, Buffer] {
-    const blobName = basename(filename);
+    const blobName = unixBasename(filename);
     return [makeBlob(computeHash(data), blobName, mimeType.trim()), data];
 }
 
@@ -57,7 +57,7 @@ export function makeFileBlob(filename: string, data: Buffer, mimeType: string): 
 export function makeTreeBlob(dirpath: string, tree: Tree): [Blob, Buffer] {
     // Return a Blob with all data (name, hash, mime)
     const data = Buffer.from(JSON.stringify(cleanTree(tree)), "utf-8");
-    const blobName = ensureDirname(basename(dirpath));
+    const blobName = ensureDirname(unixBasename(dirpath));
     return [makeBlob(computeHash(data), blobName, JSON_MIME), data];
 }
 
@@ -155,19 +155,19 @@ export class RootStorage extends FileStorage {
      * NOTE: this hash is not stored in an ObjectStorage. Repository HEAD
      * hashes are stored in the root storage.
      */
-    public async headHash(organizationId: string): Promise<string> {
-        const contents = await this.readFile(organizationId);
+    public async headHash(repositoryId: string): Promise<string> {
+        const contents = await this.readFile(repositoryId);
         return contents.toString("utf8");
     }
 
     /**
      * Write the HEAD (latest commit hash)
      *
-     * Path/filename for this HEAD is /organization-uuid,
+     * Path/filename for this HEAD is /repository-id,
      * contents is the the commit hash, as a simple string
      */
-    public async writeHead(organizationId: string, commitHash: string): Promise<string> {
-        await this.writeFile(organizationId, Buffer.from(commitHash), "text/plain");
+    public async writeHead(repositoryId: string, commitHash: string): Promise<string> {
+        await this.writeFile(repositoryId, Buffer.from(commitHash), "text/plain");
         return commitHash;
     }
 
@@ -206,7 +206,7 @@ export class ObjectStorage extends FileStorage {
             : [...this.knownHashes.values()].find(hash => hash.startsWith(partialHash));
         if (existing) return existing;
 
-        const files = await this.listFiles(dirname(filePathForHash(partialHash)));
+        const files = await this.listFiles(unixDirname(filePathForHash(partialHash)));
         const hashes = files.map(hashFromFilePath).filter(maybeHash);
 
         let found: string | undefined = undefined;
@@ -312,7 +312,7 @@ export class ObjectStorage extends FileStorage {
      */
     public async addFile(filename: string, buffer: Buffer, mimeType?: string): Promise<Blob> {
         const mime: string = mimeType ?? defaultMimeTypeFor(filename);
-        const [blob, data] = makeFileBlob(basename(filename), buffer, mime);
+        const [blob, data] = makeFileBlob(unixBasename(filename), buffer, mime);
         return this.writeBlob(blob, data);
     }
 
@@ -321,7 +321,7 @@ export class ObjectStorage extends FileStorage {
      * NOTE: This assumes all files are already added!
      */
     public async addTree(dirPath: string, tree: Tree): Promise<Blob> {
-        const [blob, data] = makeTreeBlob(ensureDirname(basename(dirPath)), tree);
+        const [blob, data] = makeTreeBlob(ensureDirname(unixBasename(dirPath)), tree);
         return this.writeBlob(blob, data);
     }
 

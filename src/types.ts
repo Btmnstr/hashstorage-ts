@@ -1,7 +1,7 @@
 import * as path from "path";
 import { createHash } from "node:crypto";
 import {
-    basename,
+    unixBasename,
     byName,
     cmpString,
     distinctBy,
@@ -103,7 +103,7 @@ export function cleanName(path: string) {
  * Clean the blob, removing any late additions and ensuring proper field ordering.
  */
 export function cleanBlob(blob: Blob): Blob {
-    const blobName = isDirectory(blob) ? ensureDirname(basename(blob.name)) : basename(blob.name);
+    const blobName = isDirectory(blob) ? ensureDirname(unixBasename(blob.name)) : unixBasename(blob.name);
     return makeBlob(blob.hash, blobName.normalize(), isDirectory(blob) ? JSON_MIME : blob.mime);
 }
 
@@ -176,11 +176,11 @@ export const pureCommit = extract<Commit>(
     Object.keys({ prev: "", author: "", time: 0, message: "", tree: "" })
 );
 
-export function blobRepresentsFile(blob: Blob): boolean {
+export function isBlobFile(blob: Blob): boolean {
     return isValidBlob(blob) && isFileName(blob.name);
 }
 
-export function blobRepresentsDirectory(blob: Blob): boolean {
+export function isBlobDirectory(blob: Blob): boolean {
     return isValidBlob(blob) && isDirectoryName(blob.name);
 }
 
@@ -228,7 +228,7 @@ export function hashFromFilePath(fp: string): string {
  * Remove the filename extension (the stuff after the final dot).
  */
 export function removeExtension(filePath: string): string {
-    if (basename(filePath).indexOf(".") < 0) return filePath;
+    if (unixBasename(filePath).indexOf(".") < 0) return filePath;
     return filePath.replace(/\.[^/]{1,8}$/, "");
 }
 
@@ -272,7 +272,7 @@ export function changeBlobName(nameChanger: (oldName: string) => string): (blob:
  * Given a Tree, return dict with the names as keys
  */
 
-export function blobsByName(tree: Tree): Map<string, Blob> {
+export function blobMapByName(tree: Tree): Map<string, Blob> {
     const dict = new Map<string, Blob>();
     for (const blob of tree) dict.set(blob.name.normalize(), blob);
     return dict;
@@ -281,7 +281,7 @@ export function blobsByName(tree: Tree): Map<string, Blob> {
 /**
  * Given a Tree, return dict with the hashes as keys
  */
-export function blobsByHash(tree: Tree): Map<string, Blob[]> {
+export function blobMapByHash(tree: Tree): Map<string, Blob[]> {
     const dict = new Map<string, Blob[]>();
     for (const blob of tree) dict.set(blob.hash, (dict.get(blob.hash) ?? []).concat(blob));
     return dict;
@@ -297,8 +297,8 @@ export const MergeStrategy: {
         [
             // Merge the two trees indexed by name, keeping the newTree version if there's a conflict
             ...new Map([
-                ...blobsByName(current).entries(),
-                ...blobsByName(newTree).entries(),
+                ...blobMapByName(current).entries(),
+                ...blobMapByName(newTree).entries(),
             ]).values(),
         ]
             .filter(isValidBlob)
@@ -315,7 +315,7 @@ export async function makeFSNode(
     blob: Blob,
     dirPath: string = ""
 ): Promise<FSNode> {
-    if (blobRepresentsDirectory(blob)) {
+    if (isBlobDirectory(blob)) {
         // Lookup tree contents, either read from file or check "modified"
         const contents = () =>
             readTree({ ...blob, name: dirPath + blob.name }).then(tree =>
@@ -381,13 +381,13 @@ export async function listAllNodesFlat(node: FSNode, cwd: string = ""): Promise<
 /**
  * Find the first node matching the predicate() function
  */
-export async function lookupNode(
+export async function findNode(
     node: FSNode | undefined,
     path: string
 ): Promise<FSNode | undefined> {
     if (node === undefined) return undefined;
     path = removeLeadingSlashes(path);
-    if (path === "" || blobRepresentsFile(node)) return node;
+    if (path === "" || isBlobFile(node)) return node;
     // Lookup the first directory of the path string
     const dirPart = firstDir(path);
     if (dirPart === "/") {
@@ -395,7 +395,7 @@ export async function lookupNode(
     }
     const subDir = (await node.contents()).find(withName(dirPart));
     // Recursively lookup the rest of the path
-    return lookupNode(subDir, path.slice(dirPart.length));
+    return findNode(subDir, path.slice(dirPart.length));
 }
 
 export async function blobString(blob: Blob | FSNode): Promise<string> {
