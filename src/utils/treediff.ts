@@ -2,12 +2,12 @@ import { byDirname, byName, capitalizeFirst, unixDirname, withHash } from "./pat
 import { blobMapByHash, blobMapByName, isBlobFile, Tree } from "../types";
 
 export type TreeDiff = {
-	added: Tree;
-	modified: Tree;
-	deleted: Tree;
-	moved: Tree;
-	renamed: Tree;
-	linked: Tree;
+	readonly added: Tree;
+	readonly modified: Tree;
+	readonly deleted: Tree;
+	readonly moved: Tree;
+	readonly renamed: Tree;
+	readonly linked: Tree;
 };
 
 function treeStats(tree: Tree) {
@@ -21,7 +21,7 @@ function treeStats(tree: Tree) {
 			[blob.hash]: hashes.get(blob.hash)?.length ?? 0,
 		}))
 	);
-	return { hashes, names, counts };
+	return { hashes, names, counts } as const;
 }
 
 export function compareTrees(prevTree: Tree, currTree: Tree): TreeDiff {

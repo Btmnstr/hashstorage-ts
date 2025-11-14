@@ -105,8 +105,8 @@ export {
 	makeBlob,
 	cleanBlob,
 	cleanTree,
-	blobRepresentsFile,
-	blobRepresentsDirectory,
+	isBlobFile,
+	isBlobDirectory,
 	MergeStrategy,
 } from "./types";
 

@@ -76,8 +76,8 @@ export class FileStorage {
      * NOTE: the 'Operations' define the real root dir (think "chroot")
      */
     public constructor(
-        private _op: Operations,
-        protected _storageRootDir: string = "/",
+        private readonly _op: Operations,
+        protected readonly _storageRootDir: string = "/",
         protected cache: NoCache<Buffer> | SimpleCache<Buffer> = new NoCache()
     ) {}
 
@@ -185,7 +185,7 @@ export class RootStorage extends FileStorage {
  * *objects* i.e. files named according to the hash of their contents.
  */
 export class ObjectStorage extends FileStorage {
-    protected knownHashes = new Set<string>();
+    protected readonly knownHashes = new Set<string>();
 
     /**
      * ObjectStorage represents the backing storage for all object

@@ -4,8 +4,8 @@
  */
 
 interface CacheEntry<T> {
-    value: T;
-    expiresAt: number;
+    readonly value: T;
+    readonly expiresAt: number;
 }
 
 /**
@@ -13,7 +13,7 @@ interface CacheEntry<T> {
  * @internal
  */
 export class SimpleCache<T> {
-    private cache = new Map<string, CacheEntry<T>>();
+    private readonly cache = new Map<string, CacheEntry<T>>();
     private readonly ttlMs: number;
 
     /**

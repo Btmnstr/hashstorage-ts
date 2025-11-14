@@ -71,9 +71,9 @@ export async function allRepoIds(storage: HashStorage): Promise<[string, string]
  * data blobs) for all the content-hashed content.
  */
 export class HashStorage {
-    protected rootStorage: RootStorage;
-    protected objectStorage: ObjectStorage;
-    public lock: Lock;
+    protected readonly rootStorage: RootStorage;
+    protected readonly objectStorage: ObjectStorage;
+    public readonly lock: Lock;
 
     constructor(rootFSops: Operations, objectFSops?: Operations) {
         this.rootStorage = new RootStorage(rootFSops);

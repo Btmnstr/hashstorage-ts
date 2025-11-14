@@ -1,11 +1,11 @@
 import * as asyncfs from "fs/promises";
 import * as syncfs from "fs";
 import * as path from "path";
-import { HashStorage } from "./hashstorage";
-import { Repository } from "./repository";
-import { Blob, JSON_MIME } from "./types";
-import { JsonInMemoryFSOperations } from "./filesystem";
-import { ensureDirname, removeLeadingSlashes } from "./utils/path";
+import { HashStorage } from "../hashstorage";
+import { Repository } from "../repository";
+import { Blob, JSON_MIME } from "../types";
+import { JsonInMemoryFSOperations } from "../filesystem";
+import { ensureDirname, removeLeadingSlashes } from "./path";
 
 
 /**

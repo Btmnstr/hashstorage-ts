@@ -67,7 +67,7 @@ export interface Operations {
  * NOTE: Files are not stored to disk!
  */
 export class MemoryFSOperations implements Operations {
-    _files = new Map<string, { name: string; mime: string; data: Buffer }>();
+    readonly _files = new Map<string, { name: string; mime: string; data: Buffer }>();
 
     async mkdir(_dirPath: string) {}
 
@@ -112,7 +112,7 @@ export class JsonInMemoryFSOperations extends MemoryFSOperations {
  * on 'fs', operating on local files only).
  */
 export class LocalFSOperations implements Operations {
-    constructor(private assetsRootDir: string) {}
+    constructor(private readonly assetsRootDir: string) {}
 
     async mkdir(dirPath: string): Promise<void> {
         const localFilePath = path.join(this.assetsRootDir, dirPath);
@@ -157,8 +157,8 @@ export class LocalFSOperations implements Operations {
 
 export class LocalWithROBackingFSOperations implements Operations {
     constructor(
-        private localOps: Operations,
-        private readOnlyOps: Operations
+        private readonly localOps: Operations,
+        private readonly readOnlyOps: Operations
     ) {}
 
     async mkdir(dirPath: string): Promise<void> {

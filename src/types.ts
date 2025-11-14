@@ -18,13 +18,13 @@ import {
 } from "./utils/path";
 
 // NOTE: Use a minimum and maximum of two 'p's in this string:
-export const JSON_MIME: string = "application/json";
+export const JSON_MIME = "application/json" as const;
 
 // This is basically an abbreviated Multer.File:
 export interface File {
-    originalname: string;
-    buffer: Buffer;
-    mimetype: string;
+    readonly originalname: string;
+    readonly buffer: Buffer;
+    readonly mimetype: string;
 }
 
 export interface Blob {
@@ -40,7 +40,7 @@ export interface FSNode extends Blob {
 }
 
 export interface BlobWithURL extends Blob {
-    url: string;
+    readonly url: string;
 }
 export type TreeWithURLs = BlobWithURL[];
 
@@ -65,10 +65,10 @@ export interface CommitWithTags extends CommitWithHash {
 }
 
 export interface Status {
-    status: string;
-    headHash: string | null;
-    rootHash: string;
-    commit: Commit | null;
+    readonly status: string;
+    readonly headHash: string | null;
+    readonly rootHash: string;
+    readonly commit: Commit | null;
 }
 
 export type MergeTrees = (current: Tree, newTree: Tree) => Tree;
@@ -162,7 +162,7 @@ export function isValidBlob(b: Blob): boolean {
     return maybeHash(b.hash) && b.name !== "" && b.mime !== "";
 }
 
-function extract<T>(keys: string[]) {
+function extract<T>(keys: readonly string[]) {
     return function (impure: T): T {
         return keys.reduce((a, key) => ({ ...a, [key]: (impure as any)[key] }), {}) as T;
     };
@@ -290,10 +290,8 @@ export function blobMapByHash(tree: Tree): Map<string, Blob[]> {
 /**
  * The following three functions are file/directory "merge strategies."
  */
-export const MergeStrategy: {
-    [name: string]: MergeTrees;
-} = {
-    addOrReplaceFiles: (current, newTree) =>
+export const MergeStrategy = {
+    addOrReplaceFiles: (current: Tree, newTree: Tree) =>
         [
             // Merge the two trees indexed by name, keeping the newTree version if there's a conflict
             ...new Map([
@@ -303,8 +301,8 @@ export const MergeStrategy: {
         ]
             .filter(isValidBlob)
             .map(pureBlob),
-    replaceTree: (_current, newTree) => newTree,
-};
+    replaceTree: (_current: Tree, newTree: Tree) => newTree,
+} as const;
 
 /**
  * Self-contained directory iterator: get one by calling Repository.root()
@@ -351,7 +349,7 @@ export async function* bredthFirstNodes(
     cwd: string
 ): AsyncIterableIterator<[string, FSNode]> {
     // Starting point
-    let children: [string, FSNode][] = (await node.contents()).map(node => [cwd, node]);
+    const children: [string, FSNode][] = (await node.contents()).map(node => [cwd, node]);
     // While work left to do:
     while (children.length > 0) {
         [cwd, node] = children.shift() as [string, FSNode];

@@ -7,7 +7,7 @@
  * Internal MIME type map for common file extensions
  * @internal
  */
-const MIME_TYPES: Record<string, string> = {
+const MIME_TYPES: Readonly<Record<string, string>> = {
     // Text
     'txt': 'text/plain',
     'html': 'text/html',

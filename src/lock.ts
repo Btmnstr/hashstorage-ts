@@ -4,7 +4,7 @@ import { EventEmitter } from "events";
 
 export class Lock {
     protected _locked: boolean;
-    protected _ee: EventEmitter;
+    protected readonly _ee: EventEmitter;
     constructor() {
         this._locked = false;
         this._ee = new EventEmitter();
