@@ -74,7 +74,7 @@ export type {
 	CommitWithTags,
 	Tags,
 } from "./types";
-export type { TreeDiff } from "./treediff";
+export type { TreeDiff } from "./utils/treediff";
 
 /**
  * Constants
@@ -111,10 +111,10 @@ export {
 } from "./types";
 
 /**
- * Tree comparison and diff
+ * Tree comparison and diff utilities
  * @public
  */
-export { compareTrees, commitMessage } from "./treediff";
+export { compareTrees, commitMessage } from "./utils/treediff";
 
 /**
  * CLI utilities for local filesystem operations

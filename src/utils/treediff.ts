@@ -1,5 +1,5 @@
-import { byDirname, byName, capitalizeFirst, unixDirname, withHash } from "./utils/path";
-import { blobMapByHash, blobMapByName, isBlobFile, Tree } from "./types";
+import { byDirname, byName, capitalizeFirst, unixDirname, withHash } from "./path";
+import { blobMapByHash, blobMapByName, isBlobFile, Tree } from "../types";
 
 export type TreeDiff = {
 	added: Tree;
