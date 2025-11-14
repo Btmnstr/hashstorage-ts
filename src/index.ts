@@ -117,7 +117,7 @@ export {
 export { compareTrees, commitMessage } from "./treediff";
 
 /**
- * Local filesystem helpers
+ * CLI utilities for local filesystem operations
  * @public
  */
 export {
@@ -126,4 +126,4 @@ export {
 	fileTypeFromBuffer,
 	clone_repository_blobs,
 	checkout_working_tree,
-} from "./localhelpers";
+} from "./utils/cli";
