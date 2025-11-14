@@ -133,7 +133,7 @@ export const EMPTY_COMMIT = composeCommit("", EMPTY_ROOT_HASH, null, "First comm
  */
 export function maybeHash(str: string | undefined, lengthLimit: number = 6): boolean {
     return (
-        str != undefined &&
+        str !== undefined &&
         str.length >= lengthLimit &&
         str.toUpperCase().match(/[^0-9a-f]+/i) == null &&
         str.toUpperCase().match(/^[0-9a-f]{6,40}$/i) != null

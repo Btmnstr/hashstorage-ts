@@ -32,6 +32,6 @@ export function sortJson(obj: PlainObjectAtom): PlainObjectAtom {
  * Create array of [index, element] tuples
  */
 export function enumerate<T>(elements: T[]): (readonly [number, T])[] {
-	if (!elements) return [];
+	if (elements == null) return [];
 	return elements.map((el, index) => [index, el] as const);
 }

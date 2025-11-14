@@ -104,8 +104,7 @@ export function distinctBy<T>(key: (val: T) => string, arr: T[]): T[] {
 
 /** Get first element of array */
 export function first<T>(arr: T[] | null | undefined): T | null {
-	if (arr && arr.length > 0) return arr[0];
-	return null;
+	return arr?.[0] ?? null;
 }
 
 /** Sort array by key function */

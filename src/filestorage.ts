@@ -268,6 +268,7 @@ export class ObjectStorage extends FileStorage {
     public async readTree(treeHash: string): Promise<Tree> {
         const treeAsString = await this.readObject(treeHash);
         let tree = JSON.parse(treeAsString) as Tree;
+        // Handle edge cases: undefined (invalid JSON) or empty object {} (should be [])
         tree = tree === undefined || isEmptyObject(tree) ? [] : tree;
         for (let hash of [treeHash, ...tree.map(a => a.hash)]) this.knownHashes.add(hash);
         return tree;
