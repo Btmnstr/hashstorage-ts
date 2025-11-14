@@ -62,6 +62,112 @@ export function unsafeToHash(str: string): Hash {
  */
 export const INVALID_HASH: Hash = unsafeToHash("");
 
+/**
+ * Branded type for file paths in repositories.
+ * File paths must NOT end with '/'.
+ * Uses UNIX-style path separators.
+ */
+export type RepoFile = string & { readonly __brand: 'RepoFile' };
+
+/**
+ * Branded type for directory paths in repositories.
+ * Directory paths must end with '/' (except for root '/').
+ * Uses UNIX-style path separators.
+ */
+export type RepoDir = string & { readonly __brand: 'RepoDir' };
+
+/**
+ * Union type representing any repository path.
+ * Can be either a RepoFile or RepoDir.
+ */
+export type RepoPath = RepoFile | RepoDir;
+
+/**
+ * Convert a string to a RepoFile after validation.
+ * Throws an error if the string ends with '/' (would be a directory).
+ */
+export function toRepoFile(str: string): RepoFile {
+    // Normalize and resolve the path first
+    const normalized = resolvePath(str);
+    if (normalized.endsWith('/') && normalized !== '/') {
+        throw new Error(`RepoFile cannot end with '/': ${str}`);
+    }
+    // Root '/' is special - it's a directory, not a file
+    if (normalized === '/' || normalized === '') {
+        throw new Error(`RepoFile cannot be root: ${str}`);
+    }
+    return normalized as RepoFile;
+}
+
+/**
+ * Convert a string to a RepoDir after validation.
+ * Ensures the path ends with '/' (except for root '/').
+ */
+export function toRepoDir(str: string): RepoDir {
+    // Normalize and resolve the path first
+    const normalized = resolvePath(str);
+    if (normalized === '' || normalized === '/') {
+        return '/' as RepoDir;
+    }
+    // Ensure it ends with exactly one slash
+    const withSlash = normalized.replace(/\/*$/, '') + '/';
+    return withSlash as RepoDir;
+}
+
+/**
+ * Convert a string to a RepoPath, automatically detecting if it's a file or directory.
+ * If the string ends with '/', creates a RepoDir, otherwise creates a RepoFile.
+ */
+export function toRepoPath(str: string): RepoPath {
+    const normalized = resolvePath(str);
+    if (normalized === '' || normalized === '/') {
+        return '/' as RepoDir;
+    }
+    if (normalized.endsWith('/')) {
+        return toRepoDir(str);
+    }
+    return toRepoFile(str);
+}
+
+/**
+ * Create a RepoFile from raw string without validation.
+ * Only use when you're certain the string is a valid file path.
+ */
+export function unsafeToRepoFile(str: string): RepoFile {
+    return str as RepoFile;
+}
+
+/**
+ * Create a RepoDir from raw string without validation.
+ * Only use when you're certain the string is a valid directory path.
+ */
+export function unsafeToRepoDir(str: string): RepoDir {
+    return str as RepoDir;
+}
+
+/**
+ * Extract the string value from a RepoPath.
+ */
+export function repoPathToString(path: RepoPath): string {
+    return path as string;
+}
+
+/**
+ * Type predicate to check if a RepoPath is a RepoFile.
+ */
+export function isRepoFile(path: RepoPath): path is RepoFile {
+    const str = path as string;
+    return str !== '/' && !str.endsWith('/');
+}
+
+/**
+ * Type predicate to check if a RepoPath is a RepoDir.
+ */
+export function isRepoDir(path: RepoPath): path is RepoDir {
+    const str = path as string;
+    return str === '/' || str.endsWith('/');
+}
+
 // This is basically an abbreviated Multer.File:
 export interface File {
     readonly originalname: string;
@@ -136,9 +242,9 @@ export const EMPTY_ROOT_BLOB = EMPTY_DIR_BLOB("/");
 /**
  * Make sure 'dirPath' ends with exactly one slash if it's a directory
  */
-export function cleanName(path: string) {
+export function cleanName(path: string): RepoPath {
     path = resolvePath(path);
-    return isDirectoryName(path) ? ensureDirname(path) : path;
+    return isDirectoryName(path) ? ensureDirname(path) : (path as RepoFile);
 }
 
 /**

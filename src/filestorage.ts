@@ -6,6 +6,7 @@ import {
     Commit,
     CommitWithHash,
     computeHash,
+    RepoDir,
     filePathForHash,
     Hash,
     hashPath,
@@ -57,7 +58,7 @@ export function makeFileBlob(filename: string, data: Buffer, mimeType: string): 
  * Create a tree blob (directory) with computed hash
  * @internal
  */
-export function makeTreeBlob(dirpath: string, tree: Tree): [Blob, Buffer] {
+export function makeTreeBlob(dirpath: RepoDir, tree: Tree): [Blob, Buffer] {
     // Return a Blob with all data (name, hash, mime)
     const data = Buffer.from(JSON.stringify(cleanTree(tree)), "utf-8");
     const blobName = ensureDirname(unixBasename(dirpath));

@@ -3,7 +3,7 @@ import * as syncfs from "fs";
 import * as path from "path";
 import { HashStorage } from "../hashstorage";
 import { Repository } from "../repository";
-import { Blob, JSON_MIME } from "../types";
+import { Blob, JSON_MIME, toRepoDir, toRepoFile } from "../types";
 import { JsonInMemoryFSOperations } from "../filesystem";
 import { ensureDirname, removeLeadingSlashes } from "./path";
 import { fileTypeFromBuffer } from "./filetype";
@@ -82,7 +82,7 @@ async function _addFile(
 ): Promise<Blob> {
     // Read local file and add it to the repository
     const data = await asyncfs.readFile(filePath);
-    return repository.addFile(dstPathMap(filePath), data);
+    return repository.addFile(toRepoFile(dstPathMap(filePath)), data);
 }
 
 export async function clone_repository_blobs(
@@ -103,7 +103,7 @@ export async function clone_repository_blobs(
     await local.objects.writeObject(headCommitData, JSON_MIME);
 
     // Copy all source nodes (directories and files)
-    const all_nodes = await repository.listAllNodes("/");
+    const all_nodes = await repository.listAllNodes(toRepoDir("/"));
     return Promise.all(all_nodes.map(copyBlob));
 }
 
@@ -123,6 +123,6 @@ export async function checkout_working_tree(
     };
 
     // Copy all source FILES (only)
-    const files = await repository.listAllFiles("/");
+    const files = await repository.listAllFiles(toRepoDir("/"));
     return Promise.all(files.map(copyBlob));
 }

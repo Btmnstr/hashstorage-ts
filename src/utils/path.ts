@@ -3,6 +3,8 @@
  * Functions for working with file paths and directory names.
  */
 
+import type { RepoDir } from "../types";
+
 /** Remove trailing slashes (forward and backslashes) from path */
 export function removeTrailingSlashes(path: string): string {
 	return path.replace(/[\\/]*$/, "");
@@ -14,10 +16,10 @@ export function removeLeadingSlashes(path: string): string {
 }
 
 /** Ensure path ends with exactly one slash (for directories) */
-export function ensureDirname(path: string): string {
-	if (path === "") return "/";
-	if (path === "/") return "/";
-	return removeTrailingSlashes(path) + "/";
+export function ensureDirname(path: string): RepoDir {
+	if (path === "") return "/" as RepoDir;
+	if (path === "/") return "/" as RepoDir;
+	return (removeTrailingSlashes(path) + "/") as RepoDir;
 }
 
 /** Check if string looks like a directory name (ends with /) */
@@ -53,14 +55,14 @@ export function unixDirname(path: string): string {
 }
 
 /** Get the first directory component of a path */
-export function firstDir(path: string): string {
+export function firstDir(path: string): RepoDir {
 	path = removeLeadingSlashes(path);
-	if (path.indexOf("/") < 0) return "/";
+	if (path.indexOf("/") < 0) return "/" as RepoDir;
 	return ensureDirname(path.split("/")[0]);
 }
 
 /** Split path into directory and filename */
-export function splitFilePath(fullPath: string): [string, string] {
+export function splitFilePath(fullPath: string): [RepoDir, string] {
 	fullPath = resolvePath(fullPath);
 	const dirPath = ensureDirname(removeLeadingSlashes(unixDirname(fullPath)));
 	const fileName = unixBasename(fullPath);
