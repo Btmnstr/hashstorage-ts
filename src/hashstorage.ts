@@ -3,7 +3,7 @@ import { CommitWithHash, CommitWithTags, Hash, Tags, isUUID } from "./types";
 import { commitIterator, ObjectStorage, RootStorage } from "./filestorage";
 import { Repository } from "./repository";
 import { distinct } from "./utils/array";
-import { Lock } from "./lock";
+import { Lock, LockFactory, createLock } from "./utils/lock";
 
 const TAGS_FILENAME = ".tags";
 
@@ -47,7 +47,6 @@ const TAGS_FILENAME = ".tags";
  */
 
 // TODO: Keep track of repositorties (index/cache)
-// TODO: Lock HEAD updates per organization (avoid global lock)
 
 /**
  * List files in the root "folder" and filter out the ones matching the UUID
@@ -73,13 +72,13 @@ export async function allRepoIds(storage: HashStorage): Promise<[string, string]
 export class HashStorage {
     protected readonly rootStorage: RootStorage;
     protected readonly objectStorage: ObjectStorage;
-    public readonly lock: Lock;
+    private readonly locks = new Map<string, Lock>();
+    private readonly lockFactory: LockFactory;
 
-    constructor(rootFSops: Operations, objectFSops?: Operations) {
+    constructor(rootFSops: Operations, objectFSops?: Operations, lockFactory: LockFactory = createLock) {
         this.rootStorage = new RootStorage(rootFSops);
         this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops);
-        // FIXME: there really should be one lock per HEAD (repository)
-        this.lock = new Lock();
+        this.lockFactory = lockFactory;
     }
 
     get root(): RootStorage {
@@ -88,6 +87,15 @@ export class HashStorage {
 
     get objects(): ObjectStorage {
         return this.objectStorage;
+    }
+
+    private getRepositoryLock(repositoryId: string): Lock {
+        let lock = this.locks.get(repositoryId);
+        if (!lock) {
+            lock = this.lockFactory();
+            this.locks.set(repositoryId, lock);
+        }
+        return lock;
     }
 
     /** Find existing repository or fail */
@@ -124,7 +132,8 @@ export class HashStorage {
     }
 
     async pushCommit(repositoryId: string, commit: CommitWithHash): Promise<CommitWithHash> {
-        await this.lock.acquire();
+        const lock = this.getRepositoryLock(repositoryId);
+        await lock.acquire();
         // Try to read the current HEAD hash (commit hash) if any
         let headHash: string | null = null;
         try {
@@ -144,7 +153,7 @@ export class HashStorage {
                 console.log("** Can't push commit, make a new commit!");
             }
         }
-        this.lock.release();
+        lock.release();
         return commit;
     }
 

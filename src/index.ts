@@ -87,6 +87,19 @@ export { JSON_MIME, EMPTY_ROOT_HASH } from "./types";
 // ============================================================================
 
 /**
+ * Concurrency control utilities
+ * @public
+ */
+export type { Lock, LockFactory } from "./utils/lock";
+export {
+	StandardLock,
+	NoopLock,
+	createLock,
+	createNoopLock,
+	createSharedLockFactory,
+} from "./utils/lock";
+
+/**
  * Hash computation and verification
  * @public
  */
