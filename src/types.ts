@@ -20,6 +20,48 @@ import {
 // NOTE: Use a minimum and maximum of two 'p's in this string:
 export const JSON_MIME = "application/json" as const;
 
+/**
+ * Branded type for content hashes.
+ * Prevents mixing regular strings with hash values.
+ */
+export type Hash = string & { readonly __brand: 'Hash' };
+
+/**
+ * Convert a string to a Hash type after validation.
+ * Throws an error if the string is not a valid hash format.
+ * Use this when you have a string that should be a hash.
+ */
+export function toHash(str: string, lengthLimit: number = 6): Hash {
+    if (str.length < lengthLimit) {
+        throw new Error(`Hash too short: ${str.length} < ${lengthLimit}`);
+    }
+    if (str.length > 40) {
+        throw new Error(`Hash too long: ${str.length} > 40 (SHA-1 max)`);
+    }
+    const upper = str.toUpperCase();
+    if (upper.match(/[^0-9A-F]/)) {
+        throw new Error(`Invalid hash characters: ${str}`);
+    }
+    if (!upper.match(/^[0-9A-F]{6,40}$/)) {
+        throw new Error(`Invalid hash format: ${str}`);
+    }
+    return str as Hash;
+}
+
+/**
+ * Create a Hash from raw string without validation.
+ * Only use when you're certain the string is a valid hash.
+ */
+export function unsafeToHash(str: string): Hash {
+    return str as Hash;
+}
+
+/**
+ * Sentinel value representing an invalid or non-existent hash.
+ * Used for null previous commits, dummy data, etc.
+ */
+export const INVALID_HASH: Hash = unsafeToHash("");
+
 // This is basically an abbreviated Multer.File:
 export interface File {
     readonly originalname: string;
@@ -28,7 +70,7 @@ export interface File {
 }
 
 export interface Blob {
-    readonly hash: string;
+    readonly hash: Hash;
     readonly name: string; // Filename, no path. Directories end with '/'.
     readonly mime: string;
 }
@@ -45,19 +87,19 @@ export interface BlobWithURL extends Blob {
 export type TreeWithURLs = BlobWithURL[];
 
 export interface Commit {
-    readonly prev: string; // Commits are linked as a list (by hash)
+    readonly prev: Hash; // Commits are linked as a list (by hash)
     readonly author: string; // Commit-person's email address
     readonly time: number; // Timestamp, saved as Date.now()
     readonly message: string; // Optional commit message
-    readonly tree: string; // The hash of the root Tree
+    readonly tree: Hash; // The hash of the root Tree
 }
 
 export interface CommitWithHash extends Commit {
-    readonly hash: string;
+    readonly hash: Hash;
 }
 
 export interface Tags {
-    [hash: string]: string[];
+    [hash: string]: string[]; // Index signature must remain string for now
 }
 
 export interface CommitWithTags extends CommitWithHash {
@@ -66,8 +108,8 @@ export interface CommitWithTags extends CommitWithHash {
 
 export interface Status {
     readonly status: string;
-    readonly headHash: string | null;
-    readonly rootHash: string;
+    readonly headHash: Hash | null;
+    readonly rootHash: Hash;
     readonly commit: Commit | null;
 }
 
@@ -77,12 +119,12 @@ export type MergeTrees = (current: Tree, newTree: Tree) => Tree;
  * Calculate the hash for a buffer of bytes.
  * Currently using SHA1.
  */
-export function computeHash(thing: Buffer): string {
+export function computeHash(thing: Buffer): Hash {
     const sha1 = createHash("sha1");
-    return sha1.update(thing).digest("hex");
+    return unsafeToHash(sha1.update(thing).digest("hex"));
 }
 
-export function computeTreeHash<T extends Tree>(tree: T) {
+export function computeTreeHash<T extends Tree>(tree: T): Hash {
     const json = JSON.stringify(cleanTree(tree), undefined, 0);
     return computeHash(Buffer.from(json, "utf-8"));
 }
@@ -112,16 +154,16 @@ export function cleanBlob(blob: Blob): Blob {
  */
 export function composeCommit(
     authorEmail: string,
-    rootObject: string,
-    previous: string | null,
+    rootObject: Hash,
+    previous: Hash | null,
     message?: string
 ): CommitWithHash {
     const commit = {
-        prev: (previous ?? "").trim(),
+        prev: previous ?? INVALID_HASH,
         author: authorEmail.trim(),
         time: Date.now(),
         message: (message ?? "").trim(),
-        tree: rootObject.trim(),
+        tree: rootObject,
     };
     return { ...commit, hash: computeHash(Buffer.from(JSON.stringify(commit))) };
 }
@@ -130,14 +172,16 @@ export const EMPTY_COMMIT = composeCommit("", EMPTY_ROOT_HASH, null, "First comm
 
 /**
  * Check if string could be a hash (or a strangely named file)
+ * Type predicate that narrows the type to Hash when true
  */
-export function maybeHash(str: string | undefined, lengthLimit: number = 6): boolean {
-    return (
-        str !== undefined &&
-        str.length >= lengthLimit &&
-        str.toUpperCase().match(/[^0-9a-f]+/i) == null &&
-        str.toUpperCase().match(/^[0-9a-f]{6,40}$/i) != null
-    );
+export function maybeHash(str: string | undefined, lengthLimit: number = 6): str is Hash {
+    if (str === undefined) return false;
+    try {
+        toHash(str, lengthLimit);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -150,9 +194,9 @@ export function isNotHash(str: string, lengthLimit: number = 6): boolean {
 /**
  * Convenience helper function composing a Blob object
  */
-export function makeBlob(hash: string, name: string, mime: string): Blob {
+export function makeBlob(hash: Hash, name: string, mime: string): Blob {
     return {
-      hash: hash.trim(),
+      hash: hash,
       name: name.replace(/\\$/, "").trim(),
       mime: mime.trim() ?? JSON_MIME,
     };
@@ -171,9 +215,9 @@ function extract<T>(keys: readonly string[]) {
 // These *functions* will remove any extra fields, extracting only the base
 // type and its data (e.g. a Blob with its subtree added will be will become a
 // pure Blob again, and a CommitWithHash will lose its hash.)
-export const pureBlob = extract<Blob>(Object.keys(makeBlob("", "", "")));
+export const pureBlob = extract<Blob>(Object.keys(makeBlob(INVALID_HASH, "", "")));
 export const pureCommit = extract<Commit>(
-    Object.keys({ prev: "", author: "", time: 0, message: "", tree: "" })
+    Object.keys({ prev: INVALID_HASH, author: "", time: 0, message: "", tree: INVALID_HASH })
 );
 
 export function isBlobFile(blob: Blob): boolean {
@@ -204,14 +248,14 @@ export type HashPath = { dir: string; filename: string };
  * total number of objects (files/commits/trees) into 256 different
  * directories.
  */
-export function hashPath(hash: string): HashPath {
+export function hashPath(hash: Hash): HashPath {
     return { dir: hash.slice(0, 2), filename: hash.slice(2) };
 }
 
 /**
  * Given an hash as a string, split it and combine as directories:
  */
-export function filePathForHash(hash: string, separator?: string): string {
+export function filePathForHash(hash: Hash, separator?: string): string {
     const { dir, filename } = hashPath(hash);
     if (separator !== undefined) return [dir, filename].join(separator);
     return path.join(dir, filename);
@@ -220,8 +264,8 @@ export function filePathForHash(hash: string, separator?: string): string {
 /**
  * Given a path for a blob, split according to HashPath, extract the original hash.
  */
-export function hashFromFilePath(fp: string): string {
-    return fp.replace(/^.*\/([0-9a-f]{2})[\\/]([0-9a-f]{1,38}).*$/i, "$1$2").toLowerCase();
+export function hashFromFilePath(fp: string): Hash {
+    return toHash(fp.replace(/^.*\/([0-9a-f]{2})[\\/]([0-9a-f]{1,38}).*$/i, "$1$2").toLowerCase());
 }
 
 /**

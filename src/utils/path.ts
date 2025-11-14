@@ -151,8 +151,10 @@ export function cmpString(a: string, b: string): -1 | 0 | 1 {
 	return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** Check if object is empty ({}) */
-export function isEmptyObject(obj: any): boolean {
+/** Check if object is empty ({})
+ * Type predicate that narrows type to empty object
+ */
+export function isEmptyObject(obj: any): obj is Record<string, never> {
 	return obj && Object.keys(obj).length === 0 && obj.constructor === Object;
 }
 

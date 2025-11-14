@@ -7,6 +7,7 @@ import {
     CommitWithHash,
     computeHash,
     filePathForHash,
+    Hash,
     hashPath,
     hashFromFilePath,
     isNotHash,
@@ -14,6 +15,8 @@ import {
     makeBlob,
     maybeHash,
     pureCommit,
+    toHash,
+    unsafeToHash,
     Tree,
     TreeWithURLs,
     EMPTY_ROOT_HASH,
@@ -155,9 +158,9 @@ export class RootStorage extends FileStorage {
      * NOTE: this hash is not stored in an ObjectStorage. Repository HEAD
      * hashes are stored in the root storage.
      */
-    public async headHash(repositoryId: string): Promise<string> {
+    public async headHash(repositoryId: string): Promise<Hash> {
         const contents = await this.readFile(repositoryId);
-        return contents.toString("utf8");
+        return toHash(contents.toString("utf8"));
     }
 
     /**
@@ -166,7 +169,7 @@ export class RootStorage extends FileStorage {
      * Path/filename for this HEAD is /repository-id,
      * contents is the the commit hash, as a simple string
      */
-    public async writeHead(repositoryId: string, commitHash: string): Promise<string> {
+    public async writeHead(repositoryId: string, commitHash: Hash): Promise<Hash> {
         await this.writeFile(repositoryId, Buffer.from(commitHash), "text/plain");
         return commitHash;
     }
@@ -185,7 +188,7 @@ export class RootStorage extends FileStorage {
  * *objects* i.e. files named according to the hash of their contents.
  */
 export class ObjectStorage extends FileStorage {
-    protected readonly knownHashes = new Set<string>();
+    protected readonly knownHashes = new Set<Hash>();
 
     /**
      * ObjectStorage represents the backing storage for all object
@@ -198,18 +201,19 @@ export class ObjectStorage extends FileStorage {
     /**
      * Search for the FIRST full hash matching an abbreviated hash string
      */
-    public async findHash(partialHash: string): Promise<string | undefined> {
+    public async findHash(partialHash: string): Promise<Hash | undefined> {
         if (isNotHash(partialHash)) return undefined;
 
-        const existing = this.knownHashes.has(partialHash)
-            ? partialHash
+        const partialAsHash = unsafeToHash(partialHash);
+        const existing = this.knownHashes.has(partialAsHash)
+            ? partialAsHash
             : [...this.knownHashes.values()].find(hash => hash.startsWith(partialHash));
         if (existing) return existing;
 
-        const files = await this.listFiles(unixDirname(filePathForHash(partialHash)));
+        const files = await this.listFiles(unixDirname(filePathForHash(partialAsHash)));
         const hashes = files.map(hashFromFilePath).filter(maybeHash);
 
-        let found: string | undefined = undefined;
+        let found: Hash | undefined = undefined;
         for (const hash of hashes) {
             this.knownHashes.add(hash);
             found = found ?? (hash.startsWith(partialHash) ? hash : undefined);
@@ -222,7 +226,7 @@ export class ObjectStorage extends FileStorage {
      * (e.g. anything non-text)
      */
     public async readBuffer(
-        hash: string,
+        hash: Hash,
         position?: number | undefined,
         length?: number | undefined
     ): Promise<Buffer> {
@@ -238,7 +242,7 @@ export class ObjectStorage extends FileStorage {
      * Given a hash, read the file contents as a utf-8 string
      * (e.g. for all the json-objects like Trees and Commits)
      */
-    async readObject(hash: string): Promise<string> {
+    async readObject(hash: Hash): Promise<string> {
         const contents = await this.readBuffer(hash);
         return contents.toString("utf8");
     }
@@ -247,7 +251,7 @@ export class ObjectStorage extends FileStorage {
      * Save the file contents (data, Buffer) in the objects destination dir,
      * naming the file according to the hash of the content.
      */
-    async writeObject(data: Buffer, mimeType: string): Promise<string> {
+    async writeObject(data: Buffer, mimeType: string): Promise<Hash> {
         const hash = computeHash(data);
         if (!this.knownHashes.has(hash)) {
             // Not known to exist, write it and remember it:
@@ -265,7 +269,7 @@ export class ObjectStorage extends FileStorage {
      * Read a Tree from a json-file --- the tree is an array of
      * Blobs, i.e. the directory contents of a repository directory
      */
-    public async readTree(treeHash: string): Promise<Tree> {
+    public async readTree(treeHash: Hash): Promise<Tree> {
         const treeAsString = await this.readObject(treeHash);
         let tree = JSON.parse(treeAsString) as Tree;
         // Handle edge cases: undefined (invalid JSON) or empty object {} (should be [])
@@ -278,7 +282,7 @@ export class ObjectStorage extends FileStorage {
      * For convenience, the returned commit is augmented with the
      * commit hash; this is useful for the log() command and such
      */
-    public async readCommit(commitHash: string): Promise<CommitWithHash> {
+    public async readCommit(commitHash: Hash): Promise<CommitWithHash> {
         const commitAsString = await this.readObject(commitHash);
         const commit = JSON.parse(commitAsString);
         this.knownHashes.add(commitHash);
@@ -331,7 +335,7 @@ export class ObjectStorage extends FileStorage {
     /**
      * Return the url (string) for the file/object identified by 'hash'
      */
-    public async hashURL(hash: string): Promise<string> {
+    public async hashURL(hash: Hash): Promise<string> {
         const { dir, filename } = hashPath(hash);
         return this.fileURL(path.join(dir, filename));
     }

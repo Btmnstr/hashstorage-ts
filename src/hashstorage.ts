@@ -1,5 +1,5 @@
 import { Operations } from "./filesystem";
-import { CommitWithHash, CommitWithTags, Tags } from "./types";
+import { CommitWithHash, CommitWithTags, Hash, Tags } from "./types";
 import { commitIterator, ObjectStorage, RootStorage } from "./filestorage";
 import { Repository } from "./repository";
 import { distinct, isUUID } from "./utils/path";
@@ -96,7 +96,7 @@ export class HashStorage {
         //  1. the latest
         //  2. an older commit matching 'commitSpec' using a HASH or a TAG
         //
-        const headHash: string = await this.root.headHash(uniqueRepoName);
+        const headHash: Hash = await this.root.headHash(uniqueRepoName);
         const headCommit: CommitWithHash = await this.objects.readCommit(headHash);
         if (commitSpec !== undefined && commitSpec !== "@latest") {
             for await (const commit of commitIterator(this.objects, headCommit)) {
@@ -185,7 +185,7 @@ export class HashStorage {
         return commit.hash in tags ? tags[commit.hash] : [];
     }
 
-    async findHash(partialHash: string): Promise<string | undefined> {
+    async findHash(partialHash: string): Promise<Hash | undefined> {
         return this.objects.findHash(partialHash);
     }
 

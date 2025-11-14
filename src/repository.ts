@@ -12,6 +12,7 @@ import {
     EMPTY_ROOT_HASH,
     FSNode,
     fullPath,
+    Hash,
     JSON_MIME,
     listAllNodesFlat,
     findNode,
@@ -46,7 +47,7 @@ export class BaseRepository {
     constructor(
         public readonly identifier: string,
         public readonly storage: ObjectStorage,
-        public treeHash: string = EMPTY_ROOT_HASH
+        public treeHash: Hash = EMPTY_ROOT_HASH
     ) {
         this.modified = new Map<string, Tree>();
     }
@@ -67,7 +68,7 @@ export class BaseRepository {
         }
     }
 
-    public async root(treeHash?: string): Promise<FSNode> {
+    public async root(treeHash?: Hash): Promise<FSNode> {
         try {
             const rootBlob = { name: "/", hash: treeHash ?? this.treeHash, mime: JSON_MIME };
             return makeFSNode(this.readTree.bind(this), rootBlob);
@@ -76,7 +77,7 @@ export class BaseRepository {
         }
     }
 
-    public async rootTreeHash(): Promise<string> {
+    public async rootTreeHash(): Promise<Hash> {
         // In order to get the hash for the potentially modified root tree,
         // let ObjectStorage create a blob for it.
         return computeTreeHash(await (await this.root(this.treeHash)).contents());
@@ -223,7 +224,7 @@ export class BaseRepository {
     }
 
     public async commitTree(
-        previousCommitHash: string | null,
+        previousCommitHash: Hash | null,
         email: string,
         message?: string,
         forceCommit?: boolean
