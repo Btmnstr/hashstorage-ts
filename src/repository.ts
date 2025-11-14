@@ -32,14 +32,13 @@ import {
 import {
     byName,
     unixDirname,
-    distinctBy,
     ensureDirname,
     isDirectoryWithoutParent,
     removeLeadingSlashes,
     resolvePath,
-    sortBy,
     splitFilePath,
 } from "./utils/path";
+import { distinctBy, sortBy } from "./utils/array";
 import { sortJson } from "./utils/json";
 
 /**

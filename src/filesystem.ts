@@ -3,7 +3,8 @@
 import * as path from "path";
 // Local filesystem
 import * as fs from "fs/promises";
-import { distinct, removeLeadingSlashes } from "./utils/path";
+import { removeLeadingSlashes } from "./utils/path";
+import { distinct } from "./utils/array";
 import { JSON_MIME } from "./types";
 import { glob } from "glob";
 

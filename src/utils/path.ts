@@ -5,6 +5,12 @@
 
 import type { RepoDir } from "../types";
 
+/*
+ * ============================================================
+ * Path Normalization
+ * ============================================================
+ */
+
 /** Remove trailing slashes (forward and backslashes) from path */
 export function removeTrailingSlashes(path: string): string {
 	return path.replace(/[\\/]*$/, "");
@@ -22,6 +28,12 @@ export function ensureDirname(path: string): RepoDir {
 	return (removeTrailingSlashes(path) + "/") as RepoDir;
 }
 
+/*
+ * ============================================================
+ * Path Predicates
+ * ============================================================
+ */
+
 /** Check if string looks like a directory name (ends with /) */
 export function isDirectoryName(name: string): boolean {
 	return name.endsWith("/");
@@ -36,6 +48,12 @@ export function isFileName(name: string): boolean {
 export function isDirectoryWithoutParent(dirName: string): boolean {
 	return ["", "/", ".", "./"].includes(dirName);
 }
+
+/*
+ * ============================================================
+ * Path Parsing
+ * ============================================================
+ */
 
 /** Get the basename of a path (last component) */
 export function unixBasename(path: string): string {
@@ -84,39 +102,12 @@ export function resolvePath(path: string): string {
 	return path;
 }
 
-/** Check if string matches UUID pattern */
-export function isUUID(str: string): boolean {
-	const pattern = /^[a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
-	return pattern.test(unixBasename(str));
-}
-
-/** Remove duplicates from array */
-export function distinct<T>(arr: T[]): T[] {
-	return arr.filter((thing, index, self) => self.indexOf(thing) === index);
-}
-
-/** Remove duplicates based on key function */
-export function distinctBy<T>(key: (val: T) => string, arr: T[]): T[] {
-	const dict = arr.reduce((acc, item) => {
-		acc[key(item)] = item;
-		return acc;
-	}, {} as { [k: string]: T });
-	return Object.values(dict);
-}
-
-/** Get first element of array */
-export function first<T>(arr: T[] | null | undefined): T | null {
-	return arr?.[0] ?? null;
-}
-
-/** Sort array by key function */
-export function sortBy<T>(key: (val: T) => string, arr: T[]): T[] {
-	return [...arr].sort((a, b) => {
-		const ka = key(a);
-		const kb = key(b);
-		return ka < kb ? -1 : ka > kb ? 1 : 0;
-	});
-}
+/*
+ * ============================================================
+ * Domain-Specific Selectors and Predicates
+ * Functions for working with objects that have name/hash fields
+ * ============================================================
+ */
 
 /** Extract name field from object */
 export function byName<T extends { name: string }>(obj: T): string {
@@ -143,14 +134,15 @@ export function withHash<T extends { hash: string }>(hash: string) {
 	return (obj: T) => obj.hash === hash;
 }
 
+/*
+ * ============================================================
+ * Miscellaneous Utilities
+ * ============================================================
+ */
+
 /** Capitalize first letter of string */
 export function capitalizeFirst(str: string): string {
 	return str.charAt(0).toUpperCase() + str.slice(1);
-}
-
-/** String comparison for sorting (-1, 0, 1) */
-export function cmpString(a: string, b: string): -1 | 0 | 1 {
-	return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /** Check if object is empty ({})
@@ -158,24 +150,4 @@ export function cmpString(a: string, b: string): -1 | 0 | 1 {
  */
 export function isEmptyObject(obj: any): obj is Record<string, never> {
 	return obj && Object.keys(obj).length === 0 && obj.constructor === Object;
-}
-
-/** Extract names from array of objects */
-export function mapNames<T extends { name: string }>(arr: T[]): string[] {
-	return arr.map(item => item.name);
-}
-
-/** Convert async iterable to array */
-export async function iterToArray<T>(
-	iter: AsyncIterable<T>,
-	limit?: number
-): Promise<T[]> {
-	const result: T[] = [];
-	let count = 0;
-	for await (const item of iter) {
-		result.push(item);
-		count++;
-		if (limit !== undefined && count >= limit) break;
-	}
-	return result;
 }

@@ -1,8 +1,8 @@
 import { Operations } from "./filesystem";
-import { CommitWithHash, CommitWithTags, Hash, Tags } from "./types";
+import { CommitWithHash, CommitWithTags, Hash, Tags, isUUID } from "./types";
 import { commitIterator, ObjectStorage, RootStorage } from "./filestorage";
 import { Repository } from "./repository";
-import { distinct, isUUID } from "./utils/path";
+import { distinct } from "./utils/array";
 import { Lock } from "./lock";
 
 const TAGS_FILENAME = ".tags";

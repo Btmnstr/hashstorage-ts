@@ -3,19 +3,16 @@ import { createHash } from "node:crypto";
 import {
     unixBasename,
     byName,
-    cmpString,
-    distinctBy,
     ensureDirname,
     firstDir,
     isDirectoryName,
     isFileName,
-    iterToArray,
-    mapNames,
     removeLeadingSlashes,
     resolvePath,
     withBasename,
     withName,
 } from "./utils/path";
+import { distinctBy, iterToArray, mapNames } from "./utils/array";
 
 // NOTE: Use a minimum and maximum of two 'p's in this string:
 export const JSON_MIME = "application/json" as const;
@@ -298,6 +295,14 @@ export function isNotHash(str: string, lengthLimit: number = 6): boolean {
 }
 
 /**
+ * Check if string matches UUID pattern
+ */
+export function isUUID(str: string): boolean {
+    const pattern = /^[a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+    return pattern.test(unixBasename(str));
+}
+
+/**
  * Convenience helper function composing a Blob object
  */
 export function makeBlob(hash: Hash, name: string, mime: string): Blob {
@@ -375,11 +380,10 @@ export function hashFromFilePath(fp: string): Hash {
 }
 
 /**
- * Remove the filename extension (the stuff after the final dot).
+ * String comparison for sorting (-1, 0, 1)
  */
-export function removeExtension(filePath: string): string {
-    if (unixBasename(filePath).indexOf(".") < 0) return filePath;
-    return filePath.replace(/\.[^/]{1,8}$/, "");
+export function cmpString(a: string, b: string): -1 | 0 | 1 {
+    return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**

@@ -26,11 +26,11 @@ import { Operations } from "./filesystem";
 import {
     unixBasename,
     unixDirname,
-    distinct,
     ensureDirname,
     isEmptyObject,
     removeLeadingSlashes,
 } from "./utils/path";
+import { distinct } from "./utils/array";
 import { SimpleCache, NoCache } from "./utils/cache";
 import { mimeTypeFor } from "./utils/mime";
 

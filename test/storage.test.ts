@@ -22,13 +22,12 @@ import { Repository } from "../src/repository";
 import {
     unixBasename,
     unixDirname,
-    distinct,
     ensureDirname,
-    first,
     firstDir,
     isDirectoryName,
     splitFilePath,
 } from "../src/utils/path";
+import { distinct, first } from "../src/utils/array";
 import { data, makeTree, MockOperations, NOOPS } from "./helpers";
 
 // Insert the a new Blob into a directory and commit it
