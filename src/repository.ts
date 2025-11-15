@@ -1,4 +1,4 @@
-import { commitIterator, makeTreeBlob, ObjectStorage } from "./filestorage";
+import { commitIterator, makeTreeBlob, ObjectStorage } from './filestorage';
 import {
     Blob,
     BlobWithURL,
@@ -28,7 +28,7 @@ import {
     Tree,
     TreeWithURLs,
     isDirectory,
-} from "./types";
+} from './types';
 import {
     byName,
     unixDirname,
@@ -37,10 +37,10 @@ import {
     removeLeadingSlashes,
     resolvePath,
     splitFilePath,
-} from "./utils/path";
-import { distinctBy, sortBy } from "./utils/array";
-import { sortJson } from "./utils/json";
-import { Logger, NoOpLogger } from "./logger";
+} from './utils/path';
+import { distinctBy, sortBy } from './utils/array';
+import { sortJson } from './utils/json';
+import { Logger, NoOpLogger } from './logger';
 
 /**
  * The Repository object represents the commit log and
@@ -73,10 +73,10 @@ export class BaseRepository {
                 ? await this.storage.readTree(blob.hash)
                 : modification;
         } catch (e) {
-            this.logger.warn("Failed to read tree, using empty", {
+            this.logger.warn('Failed to read tree, using empty', {
                 dirPath: blob.name,
                 hash: blob.hash,
-                error: e
+                error: e,
             });
             return [];
         }
@@ -84,12 +84,12 @@ export class BaseRepository {
 
     public async root(treeHash?: Hash): Promise<FSNode> {
         try {
-            const rootBlob = { name: "/", hash: treeHash ?? this.treeHash, mime: JSON_MIME };
+            const rootBlob = { name: '/', hash: treeHash ?? this.treeHash, mime: JSON_MIME };
             return makeFSNode(this.readTree.bind(this), rootBlob);
         } catch (e) {
-            this.logger.warn("Failed to read root, using empty", {
+            this.logger.warn('Failed to read root, using empty', {
                 treeHash: treeHash ?? this.treeHash,
-                error: e
+                error: e,
             });
             return makeFSNode(this.readTree.bind(this), EMPTY_ROOT_BLOB);
         }
@@ -143,7 +143,7 @@ export class BaseRepository {
      * If 'recursive' is true, files and directories from all subdirectories are included.
      */
     public async listAllNodes(
-        dirPath: RepoDir = "/" as RepoDir,
+        dirPath: RepoDir = '/' as RepoDir,
         recursive: boolean = true
     ): Promise<TreeWithURLs> {
         // Starting from some sub-directory
@@ -153,14 +153,14 @@ export class BaseRepository {
         if (treeNode === undefined) return [];
 
         const blobs = recursive
-            ? await listAllNodesFlat(treeNode, normalizedPath.replace(treeNode.name, ""))
-            : (await treeNode.contents()).map(node => fullPath([normalizedPath, node]));
+            ? await listAllNodesFlat(treeNode, normalizedPath.replace(treeNode.name, ''))
+            : (await treeNode.contents()).map((node) => fullPath([normalizedPath, node]));
 
         const blobsWithURLs = await this.storage.treeWithURLs(blobs);
         // TODO: Find out why the same node may occur twice in the listing
         return sortBy(
             byName,
-            distinctBy(b => `${b.name}#${b.hash}`, blobsWithURLs)
+            distinctBy((b) => `${b.name}#${b.hash}`, blobsWithURLs)
         );
     }
 
@@ -172,7 +172,7 @@ export class BaseRepository {
      * If 'recursive' is true, files from all subdirectories are included.
      */
     public async listAllFiles(
-        dirPath: RepoDir = "/" as RepoDir,
+        dirPath: RepoDir = '/' as RepoDir,
         recursive: boolean = true
     ): Promise<TreeWithURLs> {
         return (await this.listAllNodes(dirPath, recursive)).filter(isBlobFile);
@@ -199,7 +199,7 @@ export class BaseRepository {
     public async remove(filePath: RepoPath): Promise<void> {
         const [dirPath, fileName] = splitFilePath(filePath);
         const existingTree = await this.findTree(dirPath);
-        const updatedTree = existingTree.filter(b => b.name !== fileName);
+        const updatedTree = existingTree.filter((b) => b.name !== fileName);
         this.modified.set(dirPath, updatedTree);
 
         if (!isDirectoryWithoutParent(dirPath)) {
@@ -218,7 +218,10 @@ export class BaseRepository {
             const contents = await this.listAllNodes(toRepoDir(repoPathToString(oldPath)));
             for (const node of contents) {
                 if (node.name === repoPathToString(oldPath)) continue;
-                const subpath = node.name.replace(repoPathToString(oldPath), repoPathToString(newPath));
+                const subpath = node.name.replace(
+                    repoPathToString(oldPath),
+                    repoPathToString(newPath)
+                );
                 await this.move(toRepoPath(node.name), toRepoPath(subpath));
             }
             // After moving all contents, remove original dir
@@ -250,7 +253,7 @@ export class BaseRepository {
         const newRootHash = await this.rootTreeHash();
         if (forceCommit !== true && newRootHash === this.treeHash) {
             // Nothing to commmit
-            this.logger.info("No changes to commit", { repositoryId: this.identifier });
+            this.logger.info('No changes to commit', { repositoryId: this.identifier });
             return undefined;
         }
 
@@ -370,9 +373,9 @@ export class Repository extends BaseRepository {
             const prevCommit = await this.storage.readCommit(this.headCommit.prev);
             return new Repository(this.identifier, this.storage, prevCommit, this.logger);
         } catch (e) {
-            this.logger.warn("Failed to read previous commit", {
+            this.logger.warn('Failed to read previous commit', {
                 hash: this.headCommit.prev,
-                error: e
+                error: e,
             });
         }
         return null;

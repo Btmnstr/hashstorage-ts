@@ -1,4 +1,4 @@
-import * as path from "path";
+import * as path from 'path';
 import {
     Blob,
     BlobWithURL,
@@ -21,20 +21,20 @@ import {
     Tree,
     TreeWithURLs,
     EMPTY_ROOT_HASH,
-} from "./types";
-import { Operations } from "./filesystem";
+} from './types';
+import { Operations } from './filesystem';
 import {
     unixBasename,
     unixDirname,
     ensureDirname,
     isEmptyObject,
     removeLeadingSlashes,
-} from "./utils/path";
-import { distinct } from "./utils/array";
-import { SimpleCache, NoCache } from "./utils/cache";
-import { mimeTypeFor } from "./utils/mime";
-import { Logger, NoOpLogger } from "./logger";
-import { ValidationError, NotFoundError } from "./errors";
+} from './utils/path';
+import { distinct } from './utils/array';
+import { SimpleCache, NoCache } from './utils/cache';
+import { mimeTypeFor } from './utils/mime';
+import { Logger, NoOpLogger } from './logger';
+import { ValidationError, NotFoundError } from './errors';
 
 /**
  * The default Mime-type is computed based on the filename extension.
@@ -62,7 +62,7 @@ export function makeFileBlob(filename: string, data: Buffer, mimeType: string): 
  */
 export function makeTreeBlob(dirpath: RepoDir, tree: Tree): [Blob, Buffer] {
     // Return a Blob with all data (name, hash, mime)
-    const data = Buffer.from(JSON.stringify(cleanTree(tree)), "utf-8");
+    const data = Buffer.from(JSON.stringify(cleanTree(tree)), 'utf-8');
     const blobName = ensureDirname(unixBasename(dirpath));
     return [makeBlob(computeHash(data), blobName, JSON_MIME), data];
 }
@@ -85,7 +85,7 @@ export class FileStorage {
      */
     public constructor(
         private readonly _op: Operations,
-        protected readonly _storageRootDir: string = "/",
+        protected readonly _storageRootDir: string = '/',
         protected cache: NoCache<Buffer> | SimpleCache<Buffer> = new NoCache(),
         logger: Logger = new NoOpLogger()
     ) {
@@ -100,11 +100,11 @@ export class FileStorage {
         const files = await this._op.listFiles(path.join(this._storageRootDir, dirPath));
         // Remove leading ./ or / and return only unique matches
         const cleanedUpFiles = files.map(removeLeadingSlashes);
-        const keepLevels = dirPath.split("/").length + 1;
+        const keepLevels = dirPath.split('/').length + 1;
         return distinct(
             (recursive
                 ? cleanedUpFiles
-                : cleanedUpFiles.map(file => path.join(...file.split("/").slice(0, keepLevels)))
+                : cleanedUpFiles.map((file) => path.join(...file.split('/').slice(0, keepLevels)))
             ).sort()
         );
     }
@@ -136,7 +136,8 @@ export class FileStorage {
      */
     public async writeFile(filePath: string, data: Buffer, mimeType: string): Promise<void> {
         const fullFilePath = path.join(this._storageRootDir, filePath);
-        if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE) await this.cache.setItem(filePath, data);
+        if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE)
+            await this.cache.setItem(filePath, data);
         await this._op.mkdir(path.dirname(fullFilePath));
         return this._op.writeBuffer(fullFilePath, data, mimeType);
     }
@@ -156,7 +157,11 @@ export class FileStorage {
  * storage manager root storage, if you will.
  */
 export class RootStorage extends FileStorage {
-    public constructor(ops: Operations, storageDir: string = "/", logger: Logger = new NoOpLogger()) {
+    public constructor(
+        ops: Operations,
+        storageDir: string = '/',
+        logger: Logger = new NoOpLogger()
+    ) {
         super(ops, storageDir, new NoCache(), logger);
     }
 
@@ -169,7 +174,7 @@ export class RootStorage extends FileStorage {
     public async headHash(repositoryId: string): Promise<Hash> {
         try {
             const contents = await this.readFile(repositoryId);
-            return toHash(contents.toString("utf8"));
+            return toHash(contents.toString('utf8'));
         } catch (e) {
             throw new NotFoundError(`Repository not found: ${repositoryId}`, { repositoryId });
         }
@@ -182,7 +187,7 @@ export class RootStorage extends FileStorage {
      * contents is the the commit hash, as a simple string
      */
     public async writeHead(repositoryId: string, commitHash: Hash): Promise<Hash> {
-        await this.writeFile(repositoryId, Buffer.from(commitHash), "text/plain");
+        await this.writeFile(repositoryId, Buffer.from(commitHash), 'text/plain');
         return commitHash;
     }
 
@@ -190,7 +195,7 @@ export class RootStorage extends FileStorage {
      * Convenience function; write JSON
      */
     public async writeJsonFile(filePath: string, plainJSObject: any): Promise<void> {
-        const data = Buffer.from(JSON.stringify(plainJSObject), "utf8");
+        const data = Buffer.from(JSON.stringify(plainJSObject), 'utf8');
         return this.writeFile(filePath, data, JSON_MIME);
     }
 }
@@ -206,7 +211,11 @@ export class ObjectStorage extends FileStorage {
      * ObjectStorage represents the backing storage for all object
      * files (i.e. named by their hashes).
      */
-    public constructor(ops: Operations, storageRootDir: string = "objects", logger: Logger = new NoOpLogger()) {
+    public constructor(
+        ops: Operations,
+        storageRootDir: string = 'objects',
+        logger: Logger = new NoOpLogger()
+    ) {
         super(ops, storageRootDir, new SimpleCache<Buffer>(), logger);
     }
 
@@ -219,7 +228,7 @@ export class ObjectStorage extends FileStorage {
         const partialAsHash = unsafeToHash(partialHash);
         const existing = this.knownHashes.has(partialAsHash)
             ? partialAsHash
-            : [...this.knownHashes.values()].find(hash => hash.startsWith(partialHash));
+            : [...this.knownHashes.values()].find((hash) => hash.startsWith(partialHash));
         if (existing) return existing;
 
         const files = await this.listFiles(unixDirname(filePathForHash(partialAsHash)));
@@ -243,7 +252,7 @@ export class ObjectStorage extends FileStorage {
         length?: number | undefined
     ): Promise<Buffer> {
         // Always succeed reading the empty root hash (no need for a backing file)
-        if (hash === EMPTY_ROOT_HASH) return Buffer.from("[]");
+        if (hash === EMPTY_ROOT_HASH) return Buffer.from('[]');
 
         const contents = await this.readFile(filePathForHash(hash), position, length);
         this.knownHashes.add(hash);
@@ -256,7 +265,7 @@ export class ObjectStorage extends FileStorage {
      */
     async readObject(hash: Hash): Promise<string> {
         const contents = await this.readBuffer(hash);
-        return contents.toString("utf8");
+        return contents.toString('utf8');
     }
 
     /**
@@ -286,7 +295,7 @@ export class ObjectStorage extends FileStorage {
         let tree = JSON.parse(treeAsString) as Tree;
         // Handle edge cases: undefined (invalid JSON) or empty object {} (should be [])
         tree = tree === undefined || isEmptyObject(tree) ? [] : tree;
-        for (let hash of [treeHash, ...tree.map(a => a.hash)]) this.knownHashes.add(hash);
+        for (let hash of [treeHash, ...tree.map((a) => a.hash)]) this.knownHashes.add(hash);
         return tree;
     }
 

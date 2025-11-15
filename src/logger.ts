@@ -1,10 +1,14 @@
-type LogLevel = "DEBUG" | "INFO" | "WARN" | "ERROR";
+type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
 function use_console_log(level: LogLevel) {
-    const consoleMethod = level === "DEBUG" ? console.debug
-                        : level === "INFO"  ? console.info
-                        : level === "WARN"  ? console.warn
-                        : console.error;
+    const consoleMethod =
+        level === 'DEBUG'
+            ? console.debug
+            : level === 'INFO'
+              ? console.info
+              : level === 'WARN'
+                ? console.warn
+                : console.error;
 
     return (message: string, context?: Record<string, any>): void => {
         if (context) {
@@ -22,13 +26,13 @@ function use_console_log(level: LogLevel) {
  * containing structured data to be logged alongside the message.
  */
 export interface Logger {
-  /**
-   * Log a debug message with optional context.
-   *
-   * Debug messages are typically used for detailed diagnostic information
-   * that is useful during development and troubleshooting.
-   */
-  debug(message: string, context?: Record<string, any>): void;
+    /**
+     * Log a debug message with optional context.
+     *
+     * Debug messages are typically used for detailed diagnostic information
+     * that is useful during development and troubleshooting.
+     */
+    debug(message: string, context?: Record<string, any>): void;
 
     /**
      * Log an informational message with optional context.
@@ -63,10 +67,10 @@ export interface Logger {
  * Use this for verbose/debug logging during development.
  */
 export class ConsoleLogger implements Logger {
-    debug = use_console_log("DEBUG");
-    info = use_console_log("INFO");
-    warn = use_console_log("WARN");
-    error = use_console_log("ERROR");
+    debug = use_console_log('DEBUG');
+    info = use_console_log('INFO');
+    warn = use_console_log('WARN');
+    error = use_console_log('ERROR');
 }
 
 /**
@@ -79,8 +83,8 @@ export class ConsoleLogger implements Logger {
 export class WarningsLogger implements Logger {
     debug = (_message: string, _context?: Record<string, any>): void => {};
     info = (_message: string, _context?: Record<string, any>): void => {};
-    warn = use_console_log("WARN");
-    error = use_console_log("ERROR");
+    warn = use_console_log('WARN');
+    error = use_console_log('ERROR');
 }
 
 /**

@@ -1,5 +1,5 @@
-import * as path from "path";
-import { createHash } from "node:crypto";
+import * as path from 'path';
+import { createHash } from 'node:crypto';
 import {
     unixBasename,
     byName,
@@ -11,11 +11,11 @@ import {
     resolvePath,
     withBasename,
     withName,
-} from "./utils/path";
-import { distinctBy, iterToArray, mapNames } from "./utils/array";
+} from './utils/path';
+import { distinctBy, iterToArray, mapNames } from './utils/array';
 
 // NOTE: Use a minimum and maximum of two 'p's in this string:
-export const JSON_MIME = "application/json" as const;
+export const JSON_MIME = 'application/json' as const;
 
 /**
  * Branded type for content hashes.
@@ -57,7 +57,7 @@ export function unsafeToHash(str: string): Hash {
  * Sentinel value representing an invalid or non-existent hash.
  * Used for null previous commits, dummy data, etc.
  */
-export const INVALID_HASH: Hash = unsafeToHash("");
+export const INVALID_HASH: Hash = unsafeToHash('');
 
 /**
  * Branded type for file paths in repositories.
@@ -223,18 +223,18 @@ export type MergeTrees = (current: Tree, newTree: Tree) => Tree;
  * Currently using SHA1.
  */
 export function computeHash(thing: Buffer): Hash {
-    const sha1 = createHash("sha1");
-    return unsafeToHash(sha1.update(thing).digest("hex"));
+    const sha1 = createHash('sha1');
+    return unsafeToHash(sha1.update(thing).digest('hex'));
 }
 
 export function computeTreeHash<T extends Tree>(tree: T): Hash {
     const json = JSON.stringify(cleanTree(tree), undefined, 0);
-    return computeHash(Buffer.from(json, "utf-8"));
+    return computeHash(Buffer.from(json, 'utf-8'));
 }
 
 export const EMPTY_ROOT_HASH = computeTreeHash([]);
 const EMPTY_DIR_BLOB = (name: string) => makeBlob(EMPTY_ROOT_HASH, name, JSON_MIME);
-export const EMPTY_ROOT_BLOB = EMPTY_DIR_BLOB("/");
+export const EMPTY_ROOT_BLOB = EMPTY_DIR_BLOB('/');
 
 /**
  * Make sure 'dirPath' ends with exactly one slash if it's a directory
@@ -248,7 +248,9 @@ export function cleanName(path: string): RepoPath {
  * Clean the blob, removing any late additions and ensuring proper field ordering.
  */
 export function cleanBlob(blob: Blob): Blob {
-    const blobName = isDirectory(blob) ? ensureDirname(unixBasename(blob.name)) : unixBasename(blob.name);
+    const blobName = isDirectory(blob)
+        ? ensureDirname(unixBasename(blob.name))
+        : unixBasename(blob.name);
     return makeBlob(blob.hash, blobName.normalize(), isDirectory(blob) ? JSON_MIME : blob.mime);
 }
 
@@ -265,13 +267,13 @@ export function composeCommit(
         prev: previous ?? INVALID_HASH,
         author: authorEmail.trim(),
         time: Date.now(),
-        message: (message ?? "").trim(),
+        message: (message ?? '').trim(),
         tree: rootObject,
     };
     return { ...commit, hash: computeHash(Buffer.from(JSON.stringify(commit))) };
 }
 
-export const EMPTY_COMMIT = composeCommit("", EMPTY_ROOT_HASH, null, "First commit");
+export const EMPTY_COMMIT = composeCommit('', EMPTY_ROOT_HASH, null, 'First commit');
 
 /**
  * Check if string could be a hash (or a strangely named file)
@@ -307,14 +309,14 @@ export function isUUID(str: string): boolean {
  */
 export function makeBlob(hash: Hash, name: string, mime: string): Blob {
     return {
-      hash: hash,
-      name: name.replace(/\\$/, "").trim(),
-      mime: mime.trim() ?? JSON_MIME,
+        hash: hash,
+        name: name.replace(/\\$/, '').trim(),
+        mime: mime.trim() ?? JSON_MIME,
     };
 }
 
 export function isValidBlob(b: Blob): boolean {
-    return maybeHash(b.hash) && b.name !== "" && b.mime !== "";
+    return maybeHash(b.hash) && b.name !== '' && b.mime !== '';
 }
 
 function extract<T>(keys: readonly string[]) {
@@ -326,9 +328,9 @@ function extract<T>(keys: readonly string[]) {
 // These *functions* will remove any extra fields, extracting only the base
 // type and its data (e.g. a Blob with its subtree added will be will become a
 // pure Blob again, and a CommitWithHash will lose its hash.)
-export const pureBlob = extract<Blob>(Object.keys(makeBlob(INVALID_HASH, "", "")));
+export const pureBlob = extract<Blob>(Object.keys(makeBlob(INVALID_HASH, '', '')));
 export const pureCommit = extract<Commit>(
-    Object.keys({ prev: INVALID_HASH, author: "", time: 0, message: "", tree: INVALID_HASH })
+    Object.keys({ prev: INVALID_HASH, author: '', time: 0, message: '', tree: INVALID_HASH })
 );
 
 export function isBlobFile(blob: Blob): boolean {
@@ -376,7 +378,7 @@ export function filePathForHash(hash: Hash, separator?: string): string {
  * Given a path for a blob, split according to HashPath, extract the original hash.
  */
 export function hashFromFilePath(fp: string): Hash {
-    return toHash(fp.replace(/^.*\/([0-9a-f]{2})[\\/]([0-9a-f]{1,38}).*$/i, "$1$2").toLowerCase());
+    return toHash(fp.replace(/^.*\/([0-9a-f]{2})[\\/]([0-9a-f]{1,38}).*$/i, '$1$2').toLowerCase());
 }
 
 /**
@@ -416,7 +418,7 @@ export function changeBlobName(nameChanger: (oldName: string) => string): (blob:
         const oldName = blob.name;
         const newName = nameChanger(oldName);
         // Make sure the type (directory or file) is preserved
-        const finalName = newName.replace(/\/+$/, "") + (isDirectoryName(oldName) ? "/" : "");
+        const finalName = newName.replace(/\/+$/, '') + (isDirectoryName(oldName) ? '/' : '');
 
         return { ...blob, name: finalName };
     };
@@ -465,13 +467,13 @@ export const MergeStrategy = {
 export async function makeFSNode(
     readTree: (blob: Blob) => Promise<Tree>,
     blob: Blob,
-    dirPath: string = ""
+    dirPath: string = ''
 ): Promise<FSNode> {
     if (isBlobDirectory(blob)) {
         // Lookup tree contents, either read from file or check "modified"
         const contents = () =>
-            readTree({ ...blob, name: dirPath + blob.name }).then(tree =>
-                Promise.all(tree.map(b => makeFSNode(readTree, b, dirPath + blob.name)))
+            readTree({ ...blob, name: dirPath + blob.name }).then((tree) =>
+                Promise.all(tree.map((b) => makeFSNode(readTree, b, dirPath + blob.name)))
             );
         return { ...blob, contents };
     }
@@ -503,7 +505,7 @@ export async function* bredthFirstNodes(
     cwd: string
 ): AsyncIterableIterator<[string, FSNode]> {
     // Starting point
-    const children: [string, FSNode][] = (await node.contents()).map(node => [cwd, node]);
+    const children: [string, FSNode][] = (await node.contents()).map((node) => [cwd, node]);
     // While work left to do:
     while (children.length > 0) {
         [cwd, node] = children.shift() as [string, FSNode];
@@ -526,7 +528,7 @@ export function fullPath(item: [string, FSNode]): FSNode {
 /**
  * Depth-first order all nodes, join path + name for each node
  */
-export async function listAllNodesFlat(node: FSNode, cwd: string = ""): Promise<Tree> {
+export async function listAllNodesFlat(node: FSNode, cwd: string = ''): Promise<Tree> {
     return (await iterToArray(depthFirstNodes(node, cwd))).map(fullPath);
 }
 
@@ -539,10 +541,10 @@ export async function findNode(
 ): Promise<FSNode | undefined> {
     if (node === undefined) return undefined;
     path = removeLeadingSlashes(path);
-    if (path === "" || isBlobFile(node)) return node;
+    if (path === '' || isBlobFile(node)) return node;
     // Lookup the first directory of the path string
     const dirPart = firstDir(path);
-    if (dirPart === "/") {
+    if (dirPart === '/') {
         return (await node.contents()).find(withBasename(path));
     }
     const subDir = (await node.contents()).find(withName(dirPart));
@@ -551,13 +553,13 @@ export async function findNode(
 }
 
 export async function blobString(blob: Blob | FSNode): Promise<string> {
-    if ("contents" in blob) {
+    if ('contents' in blob) {
         return JSON.stringify({ ...blob, contents: mapNames(await blob.contents()) }, undefined, 2);
     }
     return JSON.stringify(blob, undefined, 2);
 }
 
-export const mimeIsVideo = (mime: string) => mime.startsWith("video/");
-export const mimeIsImage = (mime: string) => mime.startsWith("image/");
+export const mimeIsVideo = (mime: string) => mime.startsWith('video/');
+export const mimeIsImage = (mime: string) => mime.startsWith('image/');
 export const blobIsVideo = ({ mime }: { mime: string }) => mimeIsVideo(mime);
 export const blobIsImage = ({ mime }: { mime: string }) => mimeIsImage(mime);

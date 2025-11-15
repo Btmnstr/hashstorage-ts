@@ -19,19 +19,19 @@
  * Main storage coordinator
  * @public
  */
-export { HashStorage } from "./hashstorage";
+export { HashStorage } from './hashstorage';
 
 /**
  * Repository for version-controlled file collections
  * @public
  */
-export { Repository } from "./repository";
+export { Repository } from './repository';
 
 /**
  * Object storage for hash-named content
  * @public
  */
-export { ObjectStorage, RootStorage } from "./filestorage";
+export { ObjectStorage, RootStorage } from './filestorage';
 
 // ============================================================================
 // Filesystem Operations
@@ -41,7 +41,7 @@ export { ObjectStorage, RootStorage } from "./filestorage";
  * Filesystem operations interface
  * @public
  */
-export type { Operations } from "./filesystem";
+export type { Operations } from './filesystem';
 
 /**
  * Filesystem operation implementations
@@ -50,11 +50,11 @@ export type { Operations } from "./filesystem";
  * For cloud storage (Azure, GCS, AWS S3, R2, B2), see examples/ directory
  */
 export {
-	MemoryFSOperations,
-	JsonInMemoryFSOperations,
-	LocalFSOperations,
-	LocalWithROBackingFSOperations,
-} from "./filesystem";
+    MemoryFSOperations,
+    JsonInMemoryFSOperations,
+    LocalFSOperations,
+    LocalWithROBackingFSOperations,
+} from './filesystem';
 
 // ============================================================================
 // Core Types
@@ -65,22 +65,22 @@ export {
  * @public
  */
 export type {
-	Blob,
-	Tree,
-	File,
-	FSNode,
-	Commit,
-	CommitWithHash,
-	CommitWithTags,
-	Tags,
-} from "./types";
-export type { TreeDiff } from "./utils/treediff";
+    Blob,
+    Tree,
+    File,
+    FSNode,
+    Commit,
+    CommitWithHash,
+    CommitWithTags,
+    Tags,
+} from './types';
+export type { TreeDiff } from './utils/treediff';
 
 /**
  * Constants
  * @public
  */
-export { JSON_MIME, EMPTY_ROOT_HASH } from "./types";
+export { JSON_MIME, EMPTY_ROOT_HASH } from './types';
 
 // ============================================================================
 // Logging
@@ -90,8 +90,8 @@ export { JSON_MIME, EMPTY_ROOT_HASH } from "./types";
  * Logger interface and implementations
  * @public
  */
-export type { Logger } from "./logger";
-export { ConsoleLogger, WarningsLogger, NoOpLogger } from "./logger";
+export type { Logger } from './logger';
+export { ConsoleLogger, WarningsLogger, NoOpLogger } from './logger';
 
 // ============================================================================
 // Error Handling
@@ -102,13 +102,13 @@ export { ConsoleLogger, WarningsLogger, NoOpLogger } from "./logger";
  * @public
  */
 export {
-	HashStorageError,
-	NotFoundError,
-	ValidationError,
-	StorageError,
-	LockError,
-	ConflictError,
-} from "./errors";
+    HashStorageError,
+    NotFoundError,
+    ValidationError,
+    StorageError,
+    LockError,
+    ConflictError,
+} from './errors';
 
 // ============================================================================
 // Essential Utilities
@@ -118,53 +118,48 @@ export {
  * Concurrency control utilities
  * @public
  */
-export type { Lock, LockFactory } from "./utils/lock";
+export type { Lock, LockFactory } from './utils/lock';
 export {
-	StandardLock,
-	NoopLock,
-	createLock,
-	createNoopLock,
-	createSharedLockFactory,
-} from "./utils/lock";
+    StandardLock,
+    NoopLock,
+    createLock,
+    createNoopLock,
+    createSharedLockFactory,
+} from './utils/lock';
 
 /**
  * Hash computation and verification
  * @public
  */
-export {
-	computeHash,
-	computeTreeHash,
-	maybeHash,
-	isNotHash,
-} from "./types";
+export { computeHash, computeTreeHash, maybeHash, isNotHash } from './types';
 
 /**
  * Blob and tree utilities
  * @public
  */
 export {
-	makeBlob,
-	cleanBlob,
-	cleanTree,
-	isBlobFile,
-	isBlobDirectory,
-	MergeStrategy,
-} from "./types";
+    makeBlob,
+    cleanBlob,
+    cleanTree,
+    isBlobFile,
+    isBlobDirectory,
+    MergeStrategy,
+} from './types';
 
 /**
  * Tree comparison and diff utilities
  * @public
  */
-export { compareTrees, commitMessage } from "./utils/treediff";
+export { compareTrees, commitMessage } from './utils/treediff';
 
 /**
  * CLI utilities for local filesystem operations
  * @public
  */
 export {
-	localAssetsRepo,
-	addLocal,
-	fileTypeFromBuffer,
-	clone_repository_blobs,
-	checkout_working_tree,
-} from "./utils/cli";
+    localAssetsRepo,
+    addLocal,
+    fileTypeFromBuffer,
+    clone_repository_blobs,
+    checkout_working_tree,
+} from './utils/cli';

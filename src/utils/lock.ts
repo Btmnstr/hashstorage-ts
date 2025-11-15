@@ -1,4 +1,4 @@
-import { EventEmitter } from "events";
+import { EventEmitter } from 'events';
 
 // See https://medium.com/trabe/synchronize-cache-updates-in-node-js-with-a-mutex-d5b395457138
 
@@ -7,8 +7,8 @@ import { EventEmitter } from "events";
  * @public
  */
 export interface Lock {
-	acquire(): Promise<void>;
-	release(): void;
+    acquire(): Promise<void>;
+    release(): void;
 }
 
 /**
@@ -22,41 +22,41 @@ export type LockFactory = () => Lock;
  * @public
  */
 export class StandardLock implements Lock {
-	protected _locked: boolean;
-	protected readonly _ee: EventEmitter;
+    protected _locked: boolean;
+    protected readonly _ee: EventEmitter;
 
-	constructor() {
-		this._locked = false;
-		this._ee = new EventEmitter();
-	}
+    constructor() {
+        this._locked = false;
+        this._ee = new EventEmitter();
+    }
 
-	async acquire(): Promise<void> {
-		return new Promise<void>(resolve => {
-			// If nobody has the lock, take it and resolve immediately
-			if (!this._locked) {
-				// Safe because JS doesn't interrupt you on synchronous operations,
-				// so no need for compare-and-swap or anything like that.
-				this._locked = true;
-				return resolve();
-			}
+    async acquire(): Promise<void> {
+        return new Promise<void>((resolve) => {
+            // If nobody has the lock, take it and resolve immediately
+            if (!this._locked) {
+                // Safe because JS doesn't interrupt you on synchronous operations,
+                // so no need for compare-and-swap or anything like that.
+                this._locked = true;
+                return resolve();
+            }
 
-			// Otherwise, wait until somebody releases the lock and try again
-			const tryAcquire = () => {
-				if (!this._locked) {
-					this._locked = true;
-					this._ee.removeListener("release", tryAcquire);
-					return resolve();
-				}
-			};
-			this._ee.on("release", tryAcquire);
-		});
-	}
+            // Otherwise, wait until somebody releases the lock and try again
+            const tryAcquire = () => {
+                if (!this._locked) {
+                    this._locked = true;
+                    this._ee.removeListener('release', tryAcquire);
+                    return resolve();
+                }
+            };
+            this._ee.on('release', tryAcquire);
+        });
+    }
 
-	release(): void {
-		// Release the lock immediately
-		this._locked = false;
-		setImmediate(() => this._ee.emit("release"));
-	}
+    release(): void {
+        // Release the lock immediately
+        this._locked = false;
+        setImmediate(() => this._ee.emit('release'));
+    }
 }
 
 /**
@@ -65,13 +65,13 @@ export class StandardLock implements Lock {
  * @public
  */
 export class NoopLock implements Lock {
-	async acquire(): Promise<void> {
-		// No-op
-	}
+    async acquire(): Promise<void> {
+        // No-op
+    }
 
-	release(): void {
-		// No-op
-	}
+    release(): void {
+        // No-op
+    }
 }
 
 /**
@@ -80,7 +80,7 @@ export class NoopLock implements Lock {
  * @public
  */
 export function createLock(): Lock {
-	return new StandardLock();
+    return new StandardLock();
 }
 
 /**
@@ -89,7 +89,7 @@ export function createLock(): Lock {
  * @public
  */
 export function createNoopLock(): Lock {
-	return new NoopLock();
+    return new NoopLock();
 }
 
 /**
@@ -100,5 +100,5 @@ export function createNoopLock(): Lock {
  * @public
  */
 export function createSharedLockFactory(sharedLock: Lock): LockFactory {
-	return () => sharedLock;
+    return () => sharedLock;
 }

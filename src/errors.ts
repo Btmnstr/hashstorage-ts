@@ -5,7 +5,10 @@
  * allowing consumers to catch all HashStorage-specific errors with a single catch block.
  */
 export class HashStorageError extends Error {
-    constructor(message: string, public readonly context?: Record<string, any>) {
+    constructor(
+        message: string,
+        public readonly context?: Record<string, any>
+    ) {
         super(message);
         this.name = this.constructor.name;
         // Maintains proper stack trace for where error was thrown (V8 only)

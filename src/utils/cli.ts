@@ -1,20 +1,19 @@
-import * as asyncfs from "fs/promises";
-import * as syncfs from "fs";
-import * as path from "path";
-import { HashStorage } from "../hashstorage";
-import { Repository } from "../repository";
-import { Blob, JSON_MIME, toRepoDir, toRepoFile } from "../types";
-import { JsonInMemoryFSOperations } from "../filesystem";
-import { ensureDirname, removeLeadingSlashes } from "./path";
-import { fileTypeFromBuffer } from "./filetype";
-
+import * as asyncfs from 'fs/promises';
+import * as syncfs from 'fs';
+import * as path from 'path';
+import { HashStorage } from '../hashstorage';
+import { Repository } from '../repository';
+import { Blob, JSON_MIME, toRepoDir, toRepoFile } from '../types';
+import { JsonInMemoryFSOperations } from '../filesystem';
+import { ensureDirname, removeLeadingSlashes } from './path';
+import { fileTypeFromBuffer } from './filetype';
 
 /**
  * This file contains misc functions for implementation of CLI-tools.
  */
 
 // Re-export fileTypeFromBuffer for backward compatibility
-export { fileTypeFromBuffer } from "./filetype";
+export { fileTypeFromBuffer } from './filetype';
 
 async function glob(dir: string, filelist: string[] = []): Promise<string[]> {
     const files = await asyncfs.readdir(dir);
@@ -38,22 +37,22 @@ export async function localAssetsRepo(repoName: string, dirPath: string): Promis
     const baseDir = stat.isFile() ? path.dirname(dirPath) : dirPath;
 
     for (const filename of await glob(baseDir)) {
-        const inRepoFilename = filename.replace(baseDir, "");
+        const inRepoFilename = filename.replace(baseDir, '');
         const inRepoPath = ensureDirname(path.dirname(inRepoFilename));
-        if (!path.dirname(inRepoFilename).startsWith("/.sta")) {
+        if (!path.dirname(inRepoFilename).startsWith('/.sta')) {
             const data = await asyncfs.readFile(filename);
-            const { mime } = fileTypeFromBuffer(data) ?? { mime: "application/octet-stream" };
+            const { mime } = fileTypeFromBuffer(data) ?? { mime: 'application/octet-stream' };
             const blob = await storage.objects.addFile(inRepoFilename, data, mime);
             await repo.addBlobToPath(inRepoPath, blob);
         }
     }
-    return repo.commit("local-files@localdomain", "Temporary");
+    return repo.commit('local-files@localdomain', 'Temporary');
 }
 
 export async function addLocal(
     repository: Repository,
     srcPath: string,
-    dstPathMap: (p: string) => string = p => p
+    dstPathMap: (p: string) => string = (p) => p
 ): Promise<Blob> {
     const stat = await asyncfs.stat(srcPath);
     return stat.isDirectory()
@@ -69,8 +68,8 @@ async function _addDir(
     const dirEntries = await asyncfs.readdir(dirPath, { withFileTypes: true });
     const tree = await Promise.all(
         dirEntries
-            .filter(entry => entry.name !== ".sta")
-            .map(entry => addLocal(repository, path.join(dirPath, entry.name), dstPathMap))
+            .filter((entry) => entry.name !== '.sta')
+            .map((entry) => addLocal(repository, path.join(dirPath, entry.name), dstPathMap))
     );
     return repository.storage.addTree(dstPathMap(dirPath), tree);
 }
@@ -103,7 +102,7 @@ export async function clone_repository_blobs(
     await local.objects.writeObject(headCommitData, JSON_MIME);
 
     // Copy all source nodes (directories and files)
-    const all_nodes = await repository.listAllNodes(toRepoDir("/"));
+    const all_nodes = await repository.listAllNodes(toRepoDir('/'));
     return Promise.all(all_nodes.map(copyBlob));
 }
 
@@ -123,6 +122,6 @@ export async function checkout_working_tree(
     };
 
     // Copy all source FILES (only)
-    const files = await repository.listAllFiles(toRepoDir("/"));
+    const files = await repository.listAllFiles(toRepoDir('/'));
     return Promise.all(files.map(copyBlob));
 }

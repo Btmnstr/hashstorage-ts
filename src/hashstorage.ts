@@ -1,13 +1,13 @@
-import { Operations } from "./filesystem";
-import { CommitWithHash, CommitWithTags, Hash, Tags, isUUID } from "./types";
-import { commitIterator, ObjectStorage, RootStorage } from "./filestorage";
-import { Repository } from "./repository";
-import { distinct } from "./utils/array";
-import { Lock, LockFactory, createLock } from "./utils/lock";
-import { Logger, WarningsLogger } from "./logger";
-import { ConflictError } from "./errors";
+import { Operations } from './filesystem';
+import { CommitWithHash, CommitWithTags, Hash, Tags, isUUID } from './types';
+import { commitIterator, ObjectStorage, RootStorage } from './filestorage';
+import { Repository } from './repository';
+import { distinct } from './utils/array';
+import { Lock, LockFactory, createLock } from './utils/lock';
+import { Logger, WarningsLogger } from './logger';
+import { ConflictError } from './errors';
 
-const TAGS_FILENAME = ".tags";
+const TAGS_FILENAME = '.tags';
 
 /*
   HASH STORAGE
@@ -58,10 +58,11 @@ const TAGS_FILENAME = ".tags";
  * @internal
  */
 export async function allRepoIds(storage: HashStorage): Promise<[string, string][]> {
-    const fileListing = await storage.root.listFiles("/");
+    const fileListing = await storage.root.listFiles('/');
     const repoIds = fileListing.filter(isUUID);
-    const heads = await Promise.allSettled(repoIds.map(repoId => storage.root.headHash(repoId)));
-    const headOrUndefined = (res: PromiseSettledResult<string>) => (res.status === "fulfilled" ? res.value : "");
+    const heads = await Promise.allSettled(repoIds.map((repoId) => storage.root.headHash(repoId)));
+    const headOrUndefined = (res: PromiseSettledResult<string>) =>
+        res.status === 'fulfilled' ? res.value : '';
     return repoIds.map((repoId, index) => [repoId, headOrUndefined(heads[index])]);
 }
 
@@ -85,8 +86,8 @@ export class HashStorage {
         logger: Logger = new WarningsLogger()
     ) {
         this.logger = logger;
-        this.rootStorage = new RootStorage(rootFSops, "/", logger);
-        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops, "objects", logger);
+        this.rootStorage = new RootStorage(rootFSops, '/', logger);
+        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops, 'objects', logger);
         this.lockFactory = lockFactory;
     }
 
@@ -115,7 +116,7 @@ export class HashStorage {
         //
         const headHash: Hash = await this.root.headHash(uniqueRepoName);
         const headCommit: CommitWithHash = await this.objects.readCommit(headHash);
-        if (commitSpec !== undefined && commitSpec !== "@latest") {
+        if (commitSpec !== undefined && commitSpec !== '@latest') {
             for await (const commit of commitIterator(this.objects, headCommit)) {
                 if (
                     commit.hash.startsWith(commitSpec) ||
@@ -123,7 +124,7 @@ export class HashStorage {
                 )
                     return new Repository(uniqueRepoName, this.objects, commit, this.logger);
             }
-            this.logger.warn("Commit not found", { commitSpec, repositoryId: uniqueRepoName });
+            this.logger.warn('Commit not found', { commitSpec, repositoryId: uniqueRepoName });
         }
 
         // Just return a the Repository from the lastest the latest HEAD
@@ -136,7 +137,9 @@ export class HashStorage {
             return await this.findExistingRepository(uniqueRepoName, commitSpec);
         } catch (e) {
             // Create a brand new empty repository (previous commit is null)
-            this.logger.debug("Repository not found, creating new", { repositoryId: uniqueRepoName });
+            this.logger.debug('Repository not found, creating new', {
+                repositoryId: uniqueRepoName,
+            });
             return new Repository(uniqueRepoName, this.objects, null, this.logger);
         }
     }
@@ -150,7 +153,7 @@ export class HashStorage {
             headHash = await this.root.headHash(repositoryId);
         } catch (e) {
             // No existing HEAD - this is a new repository
-            this.logger.debug("No existing HEAD", { repositoryId });
+            this.logger.debug('No existing HEAD', { repositoryId });
         }
         // Only update if changed
         if (commit.hash !== headHash) {
@@ -160,14 +163,14 @@ export class HashStorage {
                     const newHeadHash = await this.objects.writeCommit(commit);
                     await this.root.writeHead(repositoryId, newHeadHash.hash);
                 } catch (e) {
-                    this.logger.error("Failed to update HEAD", { repositoryId, error: e });
+                    this.logger.error('Failed to update HEAD', { repositoryId, error: e });
                 }
             } else {
                 lock.release();
-                throw new ConflictError("Cannot push commit: HEAD has diverged", {
+                throw new ConflictError('Cannot push commit: HEAD has diverged', {
                     repositoryId,
                     currentHead: headHash,
-                    commitPrev: commit.prev
+                    commitPrev: commit.prev,
                 });
             }
         }
@@ -182,10 +185,10 @@ export class HashStorage {
     public async readTags(): Promise<Tags> {
         try {
             const tagsBuffer = await this.root.readFile(TAGS_FILENAME);
-            return JSON.parse(tagsBuffer.toString("utf8"));
+            return JSON.parse(tagsBuffer.toString('utf8'));
         } catch (e) {
             // Tags file doesn't exist yet - using empty tags
-            this.logger.debug("Tags file not found, using empty tags");
+            this.logger.debug('Tags file not found, using empty tags');
         }
         return {} as Tags;
     }
@@ -205,7 +208,7 @@ export class HashStorage {
     public async removeTag(commit: CommitWithHash, removeThisTag: string): Promise<CommitWithHash> {
         const tags = await this.readTags();
         if (commit.hash in tags)
-            tags[commit.hash] = tags[commit.hash].filter(tag => tag !== removeThisTag);
+            tags[commit.hash] = tags[commit.hash].filter((tag) => tag !== removeThisTag);
         await this.writeTags(tags);
         return commit;
     }
@@ -233,6 +236,6 @@ export class HashStorage {
      */
     public async addTags(commits: CommitWithHash[]): Promise<CommitWithTags[]> {
         const tags = await this.readTags();
-        return commits.map(commit => ({ ...commit, tags: tags[commit.hash] ?? [] }));
+        return commits.map((commit) => ({ ...commit, tags: tags[commit.hash] ?? [] }));
     }
 }

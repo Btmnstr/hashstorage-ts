@@ -1,13 +1,12 @@
-
 // Shared
-import * as path from "path";
+import * as path from 'path';
 // Local filesystem
-import * as fs from "fs/promises";
-import { removeLeadingSlashes } from "./utils/path";
-import { distinct } from "./utils/array";
-import { JSON_MIME } from "./types";
-import { glob } from "glob";
-import { NotFoundError } from "./errors";
+import * as fs from 'fs/promises';
+import { removeLeadingSlashes } from './utils/path';
+import { distinct } from './utils/array';
+import { JSON_MIME } from './types';
+import { glob } from 'glob';
+import { NotFoundError } from './errors';
 
 /*
  * FILE SYSTEM INTERFACE
@@ -74,12 +73,13 @@ export class MemoryFSOperations implements Operations {
     async mkdir(_dirPath: string) {}
 
     async listFiles(dirPath: string) {
-        return [...this._files.keys()].filter(name => name.startsWith(dirPath));
+        return [...this._files.keys()].filter((name) => name.startsWith(dirPath));
     }
 
     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
         const file = this._files.get(filePath);
-        if (file === undefined) throw new NotFoundError(`File not found: ${filePath}`, { filePath });
+        if (file === undefined)
+            throw new NotFoundError(`File not found: ${filePath}`, { filePath });
         if (position !== undefined && length !== undefined) {
             return file.data.subarray(position, position + length);
         }
@@ -93,7 +93,7 @@ export class MemoryFSOperations implements Operations {
     async composeAccessURL(objectPath: string): Promise<string> {
         // NOTE: '/assets' here is not the directory but the URL
         // end-point!
-        return ["", "assets", removeLeadingSlashes(objectPath)].join("/");
+        return ['', 'assets', removeLeadingSlashes(objectPath)].join('/');
     }
 }
 
@@ -124,7 +124,7 @@ export class LocalFSOperations implements Operations {
     }
 
     async listFiles(dirPath: string): Promise<string[]> {
-        return (await glob(path.join(this.assetsRootDir, dirPath, "**", "*"), { nodir: true })).map(
+        return (await glob(path.join(this.assetsRootDir, dirPath, '**', '*'), { nodir: true })).map(
             (filename: string) => filename.slice(this.assetsRootDir.length)
         );
     }
@@ -133,10 +133,10 @@ export class LocalFSOperations implements Operations {
         const localFilePath = path.join(this.assetsRootDir, filePath);
         if (position !== undefined && length !== undefined) {
             const buffer = Buffer.alloc(length);
-            const handle = await fs.open(localFilePath, "r");
+            const handle = await fs.open(localFilePath, 'r');
             const read = await handle.read(buffer, 0, length, position);
             await handle.close();
-            if (read.bytesRead != length) return Promise.reject("Failed to read");
+            if (read.bytesRead != length) return Promise.reject('Failed to read');
             return Promise.resolve(buffer);
         }
         return fs.readFile(localFilePath);
@@ -153,7 +153,7 @@ export class LocalFSOperations implements Operations {
     async composeAccessURL(objectPath: string): Promise<string> {
         // NOTE: '/assets' here is not the directory but the URL
         // end-point!
-        return ["", "assets", removeLeadingSlashes(objectPath)].join("/");
+        return ['', 'assets', removeLeadingSlashes(objectPath)].join('/');
     }
 }
 

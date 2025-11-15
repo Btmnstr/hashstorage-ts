@@ -1,6 +1,6 @@
-import { Operations, MemoryFSOperations } from "../src/filesystem";
-import { Blob, Tree } from "../src/types";
-import { ObjectStorage } from "../src/filestorage";
+import { Operations, MemoryFSOperations } from '../src/filesystem';
+import { Blob, Tree } from '../src/types';
+import { ObjectStorage } from '../src/filestorage';
 
 type CallCount<Type> = {
     [Property in keyof Type]?: number;
@@ -11,17 +11,17 @@ export function data(s: string): Buffer {
 }
 
 export const NOOPS: Operations = {
-    mkdir: async p => {},
-    listFiles: async p => [],
-    readBuffer: async (p, pos, l) => Buffer.from(""),
+    mkdir: async (p) => {},
+    listFiles: async (p) => [],
+    readBuffer: async (p, pos, l) => Buffer.from(''),
     writeBuffer: async (p, d, t) => {},
-    composeAccessURL: s => Promise.resolve(s),
+    composeAccessURL: (s) => Promise.resolve(s),
 };
 
 export async function makeTree(storage: ObjectStorage, noofFiles: number = 3): Promise<Tree> {
     let tempTree: Blob[] = [];
     for (let i = 0; i < noofFiles; i++)
-        tempTree.push(await storage.addFile("file" + i, data("data" + i), "text/plain"));
+        tempTree.push(await storage.addFile('file' + i, data('data' + i), 'text/plain'));
     return tempTree;
 }
 
@@ -32,7 +32,7 @@ export class MockOperations extends MemoryFSOperations {
 
     constructor() {
         super();
-        Object.keys(this.calls).forEach(key => (this.calls[key] = 0));
+        Object.keys(this.calls).forEach((key) => (this.calls[key] = 0));
     }
 
     increment(func: keyof Operations) {
@@ -40,23 +40,23 @@ export class MockOperations extends MemoryFSOperations {
     }
 
     async mkdir(p: string) {
-        this.increment("mkdir");
+        this.increment('mkdir');
         this.dirsCreated.push(p);
     }
     async listFiles(p: string) {
-        this.increment("listFiles");
+        this.increment('listFiles');
         return super.listFiles(p);
     }
     async readBuffer(p: string) {
-        this.increment("readBuffer");
+        this.increment('readBuffer');
         return super.readBuffer(p);
     }
     async writeBuffer(p: string, d: Buffer, t: string) {
-        this.increment("writeBuffer");
+        this.increment('writeBuffer');
         super.writeBuffer(p, d, t);
     }
     async composeAccessURL(s: string) {
-        this.increment("composeAccessURL");
+        this.increment('composeAccessURL');
         return super.composeAccessURL(s);
     }
 }

@@ -9,20 +9,17 @@
  */
 
 // Re-export everything from the public API
-export * from "./index";
+export * from './index';
 
 // Additional internal exports not in public API
 
 // Internal storage implementations
-export { FileStorage, defaultMimeTypeFor, makeFileBlob, makeTreeBlob } from "./filestorage";
-export { BaseRepository } from "./repository";
+export { FileStorage, defaultMimeTypeFor, makeFileBlob, makeTreeBlob } from './filestorage';
+export { BaseRepository } from './repository';
 
 // Internal utilities
-export * as CacheUtils from "./utils/cache";
-export * as MimeUtils from "./utils/mime";
+export * as CacheUtils from './utils/cache';
+export * as MimeUtils from './utils/mime';
 
 // Internal type utilities
-export {
-    pureBlob,
-    pureCommit,
-} from "./types";
+export { pureBlob, pureCommit } from './types';
