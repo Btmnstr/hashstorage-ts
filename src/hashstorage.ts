@@ -1,11 +1,11 @@
 import { Operations } from './filesystem';
-import { CommitWithHash, CommitWithTags, Hash, Tags, isUUID } from './types';
+import { CommitWithHash, CommitWithTags, Hash, INVALID_HASH, Tags, isUUID } from './types';
 import { commitIterator, ObjectStorage, RootStorage } from './filestorage';
 import { Repository } from './repository';
 import { distinct } from './utils/array';
 import { Lock, LockFactory, createLock } from './utils/lock';
 import { Logger, WarningsLogger } from './logger';
-import { ConflictError } from './errors';
+import { ConflictError, NotFoundError } from './errors';
 
 const TAGS_FILENAME = '.tags';
 
@@ -60,10 +60,8 @@ const TAGS_FILENAME = '.tags';
 export async function allRepoIds(storage: HashStorage): Promise<[string, string][]> {
     const fileListing = await storage.root.listFiles('/');
     const repoIds = fileListing.filter(isUUID);
-    const heads = await Promise.allSettled(repoIds.map((repoId) => storage.root.headHash(repoId)));
-    const headOrUndefined = (res: PromiseSettledResult<string>) =>
-        res.status === 'fulfilled' ? res.value : '';
-    return repoIds.map((repoId, index) => [repoId, headOrUndefined(heads[index])]);
+    const heads = await Promise.all(repoIds.map((repoId) => storage.root.headHash(repoId)));
+    return repoIds.map((repoId, index) => [repoId, heads[index]]);
 }
 
 /**
@@ -115,6 +113,11 @@ export class HashStorage {
         //  2. an older commit matching 'commitSpec' using a HASH or a TAG
         //
         const headHash: Hash = await this.root.headHash(uniqueRepoName);
+        if (headHash === INVALID_HASH) {
+            throw new NotFoundError(`Repository not found: ${uniqueRepoName}`, {
+                repositoryId: uniqueRepoName,
+            });
+        }
         const headCommit: CommitWithHash = await this.objects.readCommit(headHash);
         if (commitSpec !== undefined && commitSpec !== '@latest') {
             for await (const commit of commitIterator(this.objects, headCommit)) {
@@ -147,18 +150,16 @@ export class HashStorage {
     async pushCommit(repositoryId: string, commit: CommitWithHash): Promise<CommitWithHash> {
         const lock = this.getRepositoryLock(repositoryId);
         await lock.acquire();
-        // Try to read the current HEAD hash (commit hash) if any
-        let headHash: string | null = null;
-        try {
-            headHash = await this.root.headHash(repositoryId);
-        } catch (e) {
+        // Read the current HEAD hash (commit hash) if any
+        const headHash: Hash = await this.root.headHash(repositoryId);
+        if (headHash === INVALID_HASH) {
             // No existing HEAD - this is a new repository
             this.logger.debug('No existing HEAD', { repositoryId });
         }
         // Only update if changed
         if (commit.hash !== headHash) {
-            // Update only of previous hash is either null or "prev"
-            if (headHash === null || headHash === commit.prev) {
+            // Update only of previous hash is either INVALID_HASH or "prev"
+            if (headHash === INVALID_HASH || headHash === commit.prev) {
                 try {
                     const newHeadHash = await this.objects.writeCommit(commit);
                     await this.root.writeHead(repositoryId, newHeadHash.hash);

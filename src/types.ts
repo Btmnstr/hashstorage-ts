@@ -211,7 +211,7 @@ export interface CommitWithTags extends CommitWithHash {
 
 export interface Status {
     readonly status: string;
-    readonly headHash: Hash | null;
+    readonly headHash: Hash;
     readonly rootHash: Hash;
     readonly commit: Commit | null;
 }

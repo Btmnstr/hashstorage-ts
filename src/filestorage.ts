@@ -11,6 +11,7 @@ import {
     Hash,
     hashPath,
     hashFromFilePath,
+    INVALID_HASH,
     isNotHash,
     JSON_MIME,
     makeBlob,
@@ -34,7 +35,7 @@ import { distinct } from './utils/array';
 import { SimpleCache, NoCache } from './utils/cache';
 import { mimeTypeFor } from './utils/mime';
 import { Logger, NoOpLogger } from './logger';
-import { ValidationError, NotFoundError } from './errors';
+import { ValidationError } from './errors';
 
 /**
  * The default Mime-type is computed based on the filename extension.
@@ -74,7 +75,7 @@ export function makeTreeBlob(dirpath: RepoDir, tree: Tree): [Blob, Buffer] {
  *  1. root file storage keeping track of repository heads, and
  *  2. objects storage, where data is saved named by their resp. hash
  *
- * NOTE: This is the base class; do not instantiate FileStorage.
+ * NOTE: This is the base class; DO NOT INSTANTIATE FILESTORAGE.
  * @internal
  */
 export class FileStorage {
@@ -168,6 +169,8 @@ export class RootStorage extends FileStorage {
     /**
      * Read the HEAD *hash* (latest commit hash)
      *
+     * Returns INVALID_HASH if the repository does not exist (e.g., new empty repository).
+     *
      * NOTE: this hash is not stored in an ObjectStorage. Repository HEAD
      * hashes are stored in the root storage.
      */
@@ -176,7 +179,7 @@ export class RootStorage extends FileStorage {
             const contents = await this.readFile(repositoryId);
             return toHash(contents.toString('utf8'));
         } catch (e) {
-            throw new NotFoundError(`Repository not found: ${repositoryId}`, { repositoryId });
+            return INVALID_HASH;
         }
     }
 
