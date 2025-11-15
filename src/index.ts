@@ -83,6 +83,34 @@ export type { TreeDiff } from "./utils/treediff";
 export { JSON_MIME, EMPTY_ROOT_HASH } from "./types";
 
 // ============================================================================
+// Logging
+// ============================================================================
+
+/**
+ * Logger interface and implementations
+ * @public
+ */
+export type { Logger } from "./logger";
+export { ConsoleLogger, WarningsLogger, NoOpLogger } from "./logger";
+
+// ============================================================================
+// Error Handling
+// ============================================================================
+
+/**
+ * Error types for typed error handling
+ * @public
+ */
+export {
+	HashStorageError,
+	NotFoundError,
+	ValidationError,
+	StorageError,
+	LockError,
+	ConflictError,
+} from "./errors";
+
+// ============================================================================
 // Essential Utilities
 // ============================================================================
 

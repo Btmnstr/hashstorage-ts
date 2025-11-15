@@ -4,6 +4,8 @@ import { commitIterator, ObjectStorage, RootStorage } from "./filestorage";
 import { Repository } from "./repository";
 import { distinct } from "./utils/array";
 import { Lock, LockFactory, createLock } from "./utils/lock";
+import { Logger, WarningsLogger } from "./logger";
+import { ConflictError } from "./errors";
 
 const TAGS_FILENAME = ".tags";
 
@@ -74,10 +76,17 @@ export class HashStorage {
     protected readonly objectStorage: ObjectStorage;
     private readonly locks = new Map<string, Lock>();
     private readonly lockFactory: LockFactory;
+    private readonly logger: Logger;
 
-    constructor(rootFSops: Operations, objectFSops?: Operations, lockFactory: LockFactory = createLock) {
-        this.rootStorage = new RootStorage(rootFSops);
-        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops);
+    constructor(
+        rootFSops: Operations,
+        objectFSops?: Operations,
+        lockFactory: LockFactory = createLock,
+        logger: Logger = new WarningsLogger()
+    ) {
+        this.logger = logger;
+        this.rootStorage = new RootStorage(rootFSops, "/", logger);
+        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops, "objects", logger);
         this.lockFactory = lockFactory;
     }
 
@@ -112,13 +121,13 @@ export class HashStorage {
                     commit.hash.startsWith(commitSpec) ||
                     (await this.getTags(commit)).includes(commitSpec)
                 )
-                    return new Repository(uniqueRepoName, this.objects, commit);
+                    return new Repository(uniqueRepoName, this.objects, commit, this.logger);
             }
-            console.log("*** Unable to find commit", commitSpec, "for", uniqueRepoName);
+            this.logger.warn("Commit not found", { commitSpec, repositoryId: uniqueRepoName });
         }
 
         // Just return a the Repository from the lastest the latest HEAD
-        return new Repository(uniqueRepoName, this.objects, headCommit);
+        return new Repository(uniqueRepoName, this.objects, headCommit, this.logger);
     }
 
     /** Find existing or create a new repository */
@@ -127,7 +136,8 @@ export class HashStorage {
             return await this.findExistingRepository(uniqueRepoName, commitSpec);
         } catch (e) {
             // Create a brand new empty repository (previous commit is null)
-            return new Repository(uniqueRepoName, this.objects, null);
+            this.logger.debug("Repository not found, creating new", { repositoryId: uniqueRepoName });
+            return new Repository(uniqueRepoName, this.objects, null, this.logger);
         }
     }
 
@@ -138,7 +148,10 @@ export class HashStorage {
         let headHash: string | null = null;
         try {
             headHash = await this.root.headHash(repositoryId);
-        } catch (e) {}
+        } catch (e) {
+            // No existing HEAD - this is a new repository
+            this.logger.debug("No existing HEAD", { repositoryId });
+        }
         // Only update if changed
         if (commit.hash !== headHash) {
             // Update only of previous hash is either null or "prev"
@@ -147,10 +160,15 @@ export class HashStorage {
                     const newHeadHash = await this.objects.writeCommit(commit);
                     await this.root.writeHead(repositoryId, newHeadHash.hash);
                 } catch (e) {
-                    console.log(`*** Failed to update HEAD for ${repositoryId}:`, e);
+                    this.logger.error("Failed to update HEAD", { repositoryId, error: e });
                 }
             } else {
-                console.log("** Can't push commit, make a new commit!");
+                lock.release();
+                throw new ConflictError("Cannot push commit: HEAD has diverged", {
+                    repositoryId,
+                    currentHead: headHash,
+                    commitPrev: commit.prev
+                });
             }
         }
         lock.release();
@@ -165,7 +183,10 @@ export class HashStorage {
         try {
             const tagsBuffer = await this.root.readFile(TAGS_FILENAME);
             return JSON.parse(tagsBuffer.toString("utf8"));
-        } catch (e) {}
+        } catch (e) {
+            // Tags file doesn't exist yet - using empty tags
+            this.logger.debug("Tags file not found, using empty tags");
+        }
         return {} as Tags;
     }
 

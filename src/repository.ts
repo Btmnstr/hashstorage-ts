@@ -40,6 +40,7 @@ import {
 } from "./utils/path";
 import { distinctBy, sortBy } from "./utils/array";
 import { sortJson } from "./utils/json";
+import { Logger, NoOpLogger } from "./logger";
 
 /**
  * The Repository object represents the commit log and
@@ -48,13 +49,16 @@ import { sortJson } from "./utils/json";
  */
 export class BaseRepository {
     protected modified: Map<string, Tree>;
+    protected readonly logger: Logger;
 
     constructor(
         public readonly identifier: string,
         public readonly storage: ObjectStorage,
-        public treeHash: Hash = EMPTY_ROOT_HASH
+        public treeHash: Hash = EMPTY_ROOT_HASH,
+        logger: Logger = new NoOpLogger()
     ) {
         this.modified = new Map<string, Tree>();
+        this.logger = logger;
     }
 
     /**
@@ -69,6 +73,11 @@ export class BaseRepository {
                 ? await this.storage.readTree(blob.hash)
                 : modification;
         } catch (e) {
+            this.logger.warn("Failed to read tree, using empty", {
+                dirPath: blob.name,
+                hash: blob.hash,
+                error: e
+            });
             return [];
         }
     }
@@ -78,6 +87,10 @@ export class BaseRepository {
             const rootBlob = { name: "/", hash: treeHash ?? this.treeHash, mime: JSON_MIME };
             return makeFSNode(this.readTree.bind(this), rootBlob);
         } catch (e) {
+            this.logger.warn("Failed to read root, using empty", {
+                treeHash: treeHash ?? this.treeHash,
+                error: e
+            });
             return makeFSNode(this.readTree.bind(this), EMPTY_ROOT_BLOB);
         }
     }
@@ -237,7 +250,7 @@ export class BaseRepository {
         const newRootHash = await this.rootTreeHash();
         if (forceCommit !== true && newRootHash === this.treeHash) {
             // Nothing to commmit
-            console.log("*** No changes to commit");
+            this.logger.info("No changes to commit", { repositoryId: this.identifier });
             return undefined;
         }
 
@@ -318,9 +331,10 @@ export class Repository extends BaseRepository {
     constructor(
         public readonly identifier: string,
         public readonly storage: ObjectStorage,
-        headCommit_: CommitWithHash | null
+        headCommit_: CommitWithHash | null,
+        logger: Logger = new NoOpLogger()
     ) {
-        super(identifier, storage, headCommit_?.tree ?? EMPTY_ROOT_HASH);
+        super(identifier, storage, headCommit_?.tree ?? EMPTY_ROOT_HASH, logger);
         this.headCommit = headCommit_ === null ? EMPTY_COMMIT : headCommit_;
     }
 
@@ -337,7 +351,7 @@ export class Repository extends BaseRepository {
             return this;
         }
         // Return a new repo based from the new commit
-        return new Repository(this.identifier, this.storage, commit);
+        return new Repository(this.identifier, this.storage, commit, this.logger);
     }
 
     /**
@@ -354,8 +368,13 @@ export class Repository extends BaseRepository {
         if (this.headCommit.prev === null) return null;
         try {
             const prevCommit = await this.storage.readCommit(this.headCommit.prev);
-            return new Repository(this.identifier, this.storage, prevCommit);
-        } catch (e) {}
+            return new Repository(this.identifier, this.storage, prevCommit, this.logger);
+        } catch (e) {
+            this.logger.warn("Failed to read previous commit", {
+                hash: this.headCommit.prev,
+                error: e
+            });
+        }
         return null;
     }
 }

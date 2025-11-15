@@ -33,6 +33,8 @@ import {
 import { distinct } from "./utils/array";
 import { SimpleCache, NoCache } from "./utils/cache";
 import { mimeTypeFor } from "./utils/mime";
+import { Logger, NoOpLogger } from "./logger";
+import { ValidationError, NotFoundError } from "./errors";
 
 /**
  * The default Mime-type is computed based on the filename extension.
@@ -76,14 +78,19 @@ export function makeTreeBlob(dirpath: RepoDir, tree: Tree): [Blob, Buffer] {
  * @internal
  */
 export class FileStorage {
+    protected readonly logger: Logger;
+
     /**
      * NOTE: the 'Operations' define the real root dir (think "chroot")
      */
     public constructor(
         private readonly _op: Operations,
         protected readonly _storageRootDir: string = "/",
-        protected cache: NoCache<Buffer> | SimpleCache<Buffer> = new NoCache()
-    ) {}
+        protected cache: NoCache<Buffer> | SimpleCache<Buffer> = new NoCache(),
+        logger: Logger = new NoOpLogger()
+    ) {
+        this.logger = logger;
+    }
 
     get baseDir(): string {
         return this._storageRootDir;
@@ -149,8 +156,8 @@ export class FileStorage {
  * storage manager root storage, if you will.
  */
 export class RootStorage extends FileStorage {
-    public constructor(ops: Operations, storageDir: string = "/") {
-        super(ops, storageDir);
+    public constructor(ops: Operations, storageDir: string = "/", logger: Logger = new NoOpLogger()) {
+        super(ops, storageDir, new NoCache(), logger);
     }
 
     /**
@@ -160,8 +167,12 @@ export class RootStorage extends FileStorage {
      * hashes are stored in the root storage.
      */
     public async headHash(repositoryId: string): Promise<Hash> {
-        const contents = await this.readFile(repositoryId);
-        return toHash(contents.toString("utf8"));
+        try {
+            const contents = await this.readFile(repositoryId);
+            return toHash(contents.toString("utf8"));
+        } catch (e) {
+            throw new NotFoundError(`Repository not found: ${repositoryId}`, { repositoryId });
+        }
     }
 
     /**
@@ -195,8 +206,8 @@ export class ObjectStorage extends FileStorage {
      * ObjectStorage represents the backing storage for all object
      * files (i.e. named by their hashes).
      */
-    public constructor(ops: Operations, storageRootDir: string = "objects") {
-        super(ops, storageRootDir, new SimpleCache<Buffer>());
+    public constructor(ops: Operations, storageRootDir: string = "objects", logger: Logger = new NoOpLogger()) {
+        super(ops, storageRootDir, new SimpleCache<Buffer>(), logger);
     }
 
     /**
@@ -305,7 +316,12 @@ export class ObjectStorage extends FileStorage {
         // uses metadata from the blob. The blob should be saved as part
         // of a Tree (directory, list of Blobs)
         const hash = await this.writeObject(data, blob.mime);
-        if (blob.hash !== hash) throw new Error(`Encoding error: {blob.name}`);
+        if (blob.hash !== hash) {
+            throw new ValidationError(
+                `Hash mismatch for ${blob.name}: expected ${blob.hash}, got ${hash}`,
+                { blobName: blob.name, expectedHash: blob.hash, actualHash: hash }
+            );
+        }
         return blob;
     }
 
@@ -368,7 +384,7 @@ export async function* commitIterator(storage: ObjectStorage, startCommit: Commi
         try {
             commit = await storage.readCommit(commit.prev);
         } catch (e) {
-            // console.log("ERR:", commit.prev, e);
+            // End of commit chain
             break;
         }
     } while (true);

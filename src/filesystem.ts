@@ -7,6 +7,7 @@ import { removeLeadingSlashes } from "./utils/path";
 import { distinct } from "./utils/array";
 import { JSON_MIME } from "./types";
 import { glob } from "glob";
+import { NotFoundError } from "./errors";
 
 /*
  * FILE SYSTEM INTERFACE
@@ -78,7 +79,7 @@ export class MemoryFSOperations implements Operations {
 
     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
         const file = this._files.get(filePath);
-        if (file === undefined) throw "No such file";
+        if (file === undefined) throw new NotFoundError(`File not found: ${filePath}`, { filePath });
         if (position !== undefined && length !== undefined) {
             return file.data.subarray(position, position + length);
         }
@@ -175,7 +176,9 @@ export class LocalWithROBackingFSOperations implements Operations {
     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
         try {
             return await this.localOps.readBuffer(filePath, position, length);
-        } catch (e) {}
+        } catch (e) {
+            // File not in local storage, trying read-only backend
+        }
         return this.readOnlyOps.readBuffer(filePath, position, length);
     }
 
@@ -185,11 +188,13 @@ export class LocalWithROBackingFSOperations implements Operations {
 
     async composeAccessURL(objectPath: string): Promise<string> {
         try {
-            // If the file exists locally, return the local URL
+            // If the file exists in read-only storage, return that URL
             await this.readOnlyOps.readBuffer(objectPath, 0, 1);
             return this.readOnlyOps.composeAccessURL(objectPath);
-        } catch (e) {}
-        // Otherwise return the read-only URL
+        } catch (e) {
+            // File not in read-only storage, using local URL
+        }
+        // Otherwise return the local URL
         return this.localOps.composeAccessURL(objectPath);
     }
 }

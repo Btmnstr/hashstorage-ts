@@ -208,6 +208,112 @@ interface Operations {
 - Rate limiting
 - Cost optimization
 
+## Logging
+
+HashStorage includes structured logging support with three logger implementations:
+
+- **WarningsLogger** (default) - Logs only warnings and errors, silent for normal operations
+- **ConsoleLogger** - Logs all messages (debug, info, warn, error) for verbose debugging
+- **NoOpLogger** - Completely silent, discards all log messages
+
+```typescript
+import { HashStorage, WarningsLogger, ConsoleLogger, NoOpLogger } from "hashstorage-ts";
+
+// Default: WarningsLogger (recommended for production and testing)
+const storage = new HashStorage(
+  new LocalFSOperations("/path/to/storage")
+  // Uses WarningsLogger by default - clean output, shows issues
+);
+
+// Verbose logging for development/debugging
+const verboseStorage = new HashStorage(
+  new LocalFSOperations("/path/to/storage"),
+  undefined,
+  undefined,
+  new ConsoleLogger() // Shows all debug/info/warn/error messages
+);
+
+// Completely silent (for specific test scenarios)
+const silentStorage = new HashStorage(
+  new LocalFSOperations("/path/to/storage"),
+  undefined,
+  undefined,
+  new NoOpLogger() // No output at all
+);
+```
+
+### Custom Logger
+
+Implement the `Logger` interface for custom logging:
+
+```typescript
+import { Logger } from "hashstorage-ts";
+
+class MyCustomLogger implements Logger {
+  debug(message: string, context?: Record<string, any>): void {
+    // Your debug logging implementation
+  }
+
+  info(message: string, context?: Record<string, any>): void {
+    // Your info logging implementation
+  }
+
+  warn(message: string, context?: Record<string, any>): void {
+    // Your warning logging implementation
+  }
+
+  error(message: string, context?: Record<string, any>): void {
+    // Your error logging implementation
+  }
+}
+
+const storage = new HashStorage(
+  new LocalFSOperations("/path/to/storage"),
+  undefined,
+  undefined,
+  new MyCustomLogger()
+);
+```
+
+The logger receives structured context objects that include relevant details like repository IDs, file paths, and error information.
+
+## Error Handling
+
+HashStorage uses typed errors for better error handling:
+
+```typescript
+import {
+  HashStorageError,
+  NotFoundError,
+  ValidationError,
+  StorageError,
+  LockError,
+  ConflictError
+} from "hashstorage-ts";
+
+try {
+  const repo = await storage.findExistingRepository("nonexistent");
+} catch (error) {
+  if (error instanceof NotFoundError) {
+    // Handle missing repository
+    console.log("Repository not found:", error.context);
+  } else if (error instanceof ConflictError) {
+    // Handle merge conflicts
+    console.log("Conflict detected:", error.context);
+  }
+}
+```
+
+### Error Types
+
+- `NotFoundError` - Resource not found (repository, commit, file)
+- `ValidationError` - Data validation failure (hash mismatch, invalid format)
+- `StorageError` - Storage operation failure (I/O errors, permissions)
+- `LockError` - Lock acquisition or release failure
+- `ConflictError` - Concurrent modification detected (diverged HEAD)
+
+All errors extend `HashStorageError` and include a `context` object with relevant details.
+
 ## API Documentation
 
 ### Public vs Internal API
