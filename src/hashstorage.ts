@@ -3,6 +3,7 @@ import { CommitWithHash, CommitWithTags, Hash, INVALID_HASH, Tags, isUUID } from
 import { commitIterator, ObjectStorage, RootStorage } from './filestorage';
 import { Repository } from './repository';
 import { distinct } from './utils/array';
+import { NoOpCache, SimpleCache } from './utils/cache';
 import { Lock, LockFactory, createLock } from './utils/lock';
 import { Logger, WarningsLogger } from './logger';
 import { ConflictError, NotFoundError } from './errors';
@@ -84,8 +85,8 @@ export class HashStorage {
         logger: Logger = new WarningsLogger()
     ) {
         this.logger = logger;
-        this.rootStorage = new RootStorage(rootFSops, '/', logger);
-        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops, 'objects', logger);
+        this.rootStorage = new RootStorage(rootFSops, '/', new NoOpCache(), logger);
+        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops, 'objects', new SimpleCache<Buffer>(), logger);
         this.lockFactory = lockFactory;
     }
 

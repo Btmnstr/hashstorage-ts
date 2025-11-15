@@ -32,21 +32,10 @@ import {
     removeLeadingSlashes,
 } from './utils/path';
 import { distinct } from './utils/array';
-import { SimpleCache, NoCache } from './utils/cache';
+import { Cache, SimpleCache, NoOpCache } from './utils/cache';
 import { mimeTypeFor } from './utils/mime';
 import { Logger, NoOpLogger } from './logger';
 import { ValidationError } from './errors';
-
-/**
- * The default Mime-type is computed based on the filename extension.
- * Not optimal since it's not unique.
- * @internal
- */
-export function defaultMimeTypeFor(fileName: string): string {
-    return mimeTypeFor(unixBasename(fileName));
-}
-
-const MAX_CACHED_FILE_SIZE: number = 1024 * 512; // 0.5 Mb
 
 /**
  * Create a file blob with computed hash
@@ -69,17 +58,19 @@ export function makeTreeBlob(dirpath: RepoDir, tree: Tree): [Blob, Buffer] {
 }
 
 /**
- * The FileStorage object represents the backing storage for the hash storage manager.
- * There are two distinct implementations:
+ * FileStorageBase-based objects represent the backing storage for the hash
+ * storage manager. There are two distinct implementations:
  *
- *  1. root file storage keeping track of repository heads, and
+ *  1. root file storage keeping track of repository heads, tag-files, etc;
+ *     i.e. files accessed by their normal/host file system file names
  *  2. objects storage, where data is saved named by their resp. hash
+ *      i.e. files accessed by their content hash only
  *
  * NOTE: This is the base class; DO NOT INSTANTIATE FILESTORAGE.
  * @internal
  */
-export class FileStorage {
-    protected readonly logger: Logger;
+export class FileStorageBase {
+  protected readonly logger: Logger;
 
     /**
      * NOTE: the 'Operations' define the real root dir (think "chroot")
@@ -87,7 +78,7 @@ export class FileStorage {
     public constructor(
         private readonly _op: Operations,
         protected readonly _storageRootDir: string = '/',
-        protected cache: NoCache<Buffer> | SimpleCache<Buffer> = new NoCache(),
+        protected cache: Cache<Buffer> = new NoOpCache(),
         logger: Logger = new NoOpLogger()
     ) {
         this.logger = logger;
@@ -126,8 +117,7 @@ export class FileStorage {
         let data: Buffer | undefined = await this.cache.getItem(filePath);
         if (data === undefined) {
             data = await this._op.readBuffer(localPath, position, length);
-            if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE)
-                await this.cache.setItem(filePath, data);
+            await this.cache.setItem(filePath, data);
         }
         return data;
     }
@@ -137,8 +127,7 @@ export class FileStorage {
      */
     public async writeFile(filePath: string, data: Buffer, mimeType: string): Promise<void> {
         const fullFilePath = path.join(this._storageRootDir, filePath);
-        if (Buffer.byteLength(data) < MAX_CACHED_FILE_SIZE)
-            await this.cache.setItem(filePath, data);
+        await this.cache.setItem(filePath, data);
         await this._op.mkdir(path.dirname(fullFilePath));
         return this._op.writeBuffer(fullFilePath, data, mimeType);
     }
@@ -157,13 +146,14 @@ export class FileStorage {
  * Represents the files used to keep track of repositories; the hash
  * storage manager root storage, if you will.
  */
-export class RootStorage extends FileStorage {
+export class RootStorage extends FileStorageBase {
     public constructor(
         ops: Operations,
         storageDir: string = '/',
+        cache: Cache<Buffer> = new NoOpCache(),
         logger: Logger = new NoOpLogger()
     ) {
-        super(ops, storageDir, new NoCache(), logger);
+        super(ops, storageDir, cache, logger);
     }
 
     /**
@@ -204,10 +194,10 @@ export class RootStorage extends FileStorage {
 }
 
 /**
- * ObjectStorage is a FileStorage (of course) specialized for storing
+ * ObjectStorage is a FileStorageBase (of course) specialized for storing
  * *objects* i.e. files named according to the hash of their contents.
  */
-export class ObjectStorage extends FileStorage {
+export class ObjectStorage extends FileStorageBase {
     protected readonly knownHashes = new Set<Hash>();
 
     /**
@@ -217,9 +207,10 @@ export class ObjectStorage extends FileStorage {
     public constructor(
         ops: Operations,
         storageRootDir: string = 'objects',
+        cache: Cache<Buffer> = new SimpleCache<Buffer>(),
         logger: Logger = new NoOpLogger()
     ) {
-        super(ops, storageRootDir, new SimpleCache<Buffer>(), logger);
+        super(ops, storageRootDir, cache, logger);
     }
 
     /**
@@ -345,7 +336,7 @@ export class ObjectStorage extends FileStorage {
      * file contents will be lost (albeit still safely stored).
      */
     public async addFile(filename: string, buffer: Buffer, mimeType?: string): Promise<Blob> {
-        const mime: string = mimeType ?? defaultMimeTypeFor(filename);
+        const mime: string = mimeType ?? mimeTypeFor(unixBasename(fileName));
         const [blob, data] = makeFileBlob(unixBasename(filename), buffer, mime);
         return this.writeBlob(blob, data);
     }

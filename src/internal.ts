@@ -14,7 +14,7 @@ export * from './index';
 // Additional internal exports not in public API
 
 // Internal storage implementations
-export { FileStorage, defaultMimeTypeFor, makeFileBlob, makeTreeBlob } from './filestorage';
+export { FileStorageBase, defaultMimeTypeFor, makeFileBlob, makeTreeBlob } from './filestorage';
 export { BaseRepository } from './repository';
 
 // Internal utilities
