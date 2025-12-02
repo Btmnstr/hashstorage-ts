@@ -98,17 +98,17 @@ export function toRepoFile(str: string): RepoFile {
 
 /**
  * Convert a string to a RepoDir after validation.
- * Ensures the path ends with '/' (except for root '/').
+ * Throws if the path does not end with '/' (except for root '/').
  */
 export function toRepoDir(str: string): RepoDir {
-    // Normalize and resolve the path first
     const normalized = resolvePath(str);
     if (normalized === '' || normalized === '/') {
         return '/' as RepoDir;
     }
-    // Ensure it ends with exactly one slash
-    const withSlash = normalized.replace(/\/*$/, '') + '/';
-    return withSlash as RepoDir;
+    if (!normalized.endsWith('/')) {
+        throw new Error(`RepoDir must end with '/': ${str}`);
+    }
+    return normalized as RepoDir;
 }
 
 /**
@@ -127,22 +127,6 @@ export function toRepoPath(str: string): RepoPath {
 }
 
 /**
- * Create a RepoFile from raw string without validation.
- * Only use when you're certain the string is a valid file path.
- */
-export function unsafeToRepoFile(str: string): RepoFile {
-    return str as RepoFile;
-}
-
-/**
- * Create a RepoDir from raw string without validation.
- * Only use when you're certain the string is a valid directory path.
- */
-export function unsafeToRepoDir(str: string): RepoDir {
-    return str as RepoDir;
-}
-
-/**
  * Extract the string value from a RepoPath.
  */
 export function repoPathToString(path: RepoPath): string {
@@ -150,19 +134,29 @@ export function repoPathToString(path: RepoPath): string {
 }
 
 /**
- * Type predicate to check if a RepoPath is a RepoFile.
+ * Ensure a value is a RepoFile. Accepts string or RepoFile.
+ * Use in public API methods to allow string literals.
  */
-export function isRepoFile(path: RepoPath): path is RepoFile {
-    const str = path as string;
-    return str !== '/' && !str.endsWith('/');
+export function ensureRepoFile(path: string | RepoFile): RepoFile {
+    return typeof path === 'string' ? toRepoFile(path) : path;
 }
 
 /**
- * Type predicate to check if a RepoPath is a RepoDir.
+ * Ensure a value is a RepoDir. Accepts string or RepoDir.
+ * Use in public API methods to allow string literals.
+ * Normalizes by adding trailing slash if missing.
  */
-export function isRepoDir(path: RepoPath): path is RepoDir {
-    const str = path as string;
-    return str === '/' || str.endsWith('/');
+export function ensureRepoDir(path: string | RepoDir): RepoDir {
+    if (typeof path !== 'string') return path;
+    return toRepoDir(ensureDirname(path));
+}
+
+/**
+ * Ensure a value is a RepoPath. Accepts string or RepoPath.
+ * Use in public API methods to allow string literals.
+ */
+export function ensureRepoPath(path: string | RepoPath): RepoPath {
+    return typeof path === 'string' ? toRepoPath(path) : path;
 }
 
 // This is basically an abbreviated Multer.File:

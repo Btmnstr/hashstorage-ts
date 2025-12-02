@@ -12,9 +12,8 @@ import {
     toRepoFile,
     toRepoDir,
     toRepoPath,
-    isRepoFile,
-    isRepoDir,
     repoPathToString,
+    ensureRepoDir,
 } from '../src/types';
 import { ObjectStorage, RootStorage } from '../src/filestorage';
 import { HashStorage } from '../src/hashstorage';
@@ -25,6 +24,7 @@ import {
     ensureDirname,
     firstDir,
     isDirectoryName,
+    isFileName,
     splitFilePath,
 } from '../src/utils/path';
 import { distinct, first } from '../src/utils/array';
@@ -48,26 +48,35 @@ describe('Repository Path Types', function () {
         const filePath2 = toRepoFile('dir/subdir/file');
         expect(repoPathToString(filePath1)).toBe('/dir/file.txt');
         expect(repoPathToString(filePath2)).toBe('dir/subdir/file');
-        expect(isRepoFile(filePath1)).toBe(true);
-        expect(isRepoDir(filePath1)).toBe(false);
+        expect(isFileName(repoPathToString(filePath1))).toBe(true);
+        expect(isDirectoryName(repoPathToString(filePath1))).toBe(false);
     });
 
-    test('should create RepoDir from strings with or without trailing slash', function () {
+    test('should create RepoDir from strings with trailing slash (strict)', function () {
         const dirPath1 = toRepoDir('/dir/subdir/');
-        const dirPath2 = toRepoDir('dir/subdir');
         const rootPath = toRepoDir('/');
         expect(repoPathToString(dirPath1)).toBe('/dir/subdir/');
-        expect(repoPathToString(dirPath2)).toBe('dir/subdir/');
         expect(repoPathToString(rootPath)).toBe('/');
-        expect(isRepoDir(dirPath1)).toBe(true);
-        expect(isRepoFile(dirPath1)).toBe(false);
+        expect(isDirectoryName(repoPathToString(dirPath1))).toBe(true);
+        expect(isFileName(repoPathToString(dirPath1))).toBe(false);
+    });
+
+    test('should throw error when creating RepoDir without trailing slash', function () {
+        expect(() => toRepoDir('dir/subdir')).toThrow("RepoDir must end with '/'");
+        expect(() => toRepoDir('/dir')).toThrow("RepoDir must end with '/'");
+    });
+
+    test('should use ensureRepoDir to normalize paths without trailing slash', function () {
+        const dirPath = ensureRepoDir('/dir/subdir');
+        expect(repoPathToString(dirPath)).toBe('/dir/subdir/');
+        expect(isDirectoryName(repoPathToString(dirPath))).toBe(true);
     });
 
     test('should automatically detect path type with toRepoPath', function () {
         const filePath = toRepoPath('/dir/file.txt');
         const dirPath = toRepoPath('/dir/subdir/');
-        expect(isRepoFile(filePath)).toBe(true);
-        expect(isRepoDir(dirPath)).toBe(true);
+        expect(isFileName(repoPathToString(filePath))).toBe(true);
+        expect(isDirectoryName(repoPathToString(dirPath))).toBe(true);
     });
 
     test('should throw error when creating RepoFile with trailing slash', function () {
@@ -82,7 +91,7 @@ describe('Repository Path Types', function () {
     test('should handle root directory correctly', function () {
         const rootPath = toRepoDir('/');
         expect(repoPathToString(rootPath)).toBe('/');
-        expect(isRepoDir(rootPath)).toBe(true);
+        expect(isDirectoryName(repoPathToString(rootPath))).toBe(true);
     });
 
     test('should work with ensureDirname to create RepoDir', function () {
@@ -90,14 +99,14 @@ describe('Repository Path Types', function () {
         const dirPath2 = ensureDirname('/dir/subdir/');
         expect(repoPathToString(dirPath1)).toBe('/dir/subdir/');
         expect(repoPathToString(dirPath2)).toBe('/dir/subdir/');
-        expect(isRepoDir(dirPath1)).toBe(true);
+        expect(isDirectoryName(repoPathToString(dirPath1))).toBe(true);
     });
 
     test('should work with splitFilePath returning RepoDir', function () {
         const [dirPath, fileName] = splitFilePath('/dir/subdir/file.txt');
         expect(repoPathToString(dirPath)).toBe('dir/subdir/');
         expect(fileName).toBe('file.txt');
-        expect(isRepoDir(dirPath)).toBe(true);
+        expect(isDirectoryName(repoPathToString(dirPath))).toBe(true);
     });
 });
 
@@ -438,7 +447,7 @@ describe('Storage interface USING REPOSITORY', () => {
     test('Should allow adding a new file', async () => {
         const { storage, repo } = await setup();
         const updatedRepo = await addFileToDir(storage, repo, '/dir/and/subdir/new_file');
-        const newFileList = await updatedRepo.listAllFiles(toRepoDir('/dir/and/subdir'));
+        const newFileList = await updatedRepo.listAllFiles('/dir/and/subdir/');
 
         expect(newFileList).toHaveLength(1);
         expect(newFileList[0]?.name).toBe('/dir/and/subdir/new_file');
@@ -449,7 +458,7 @@ describe('Storage interface USING REPOSITORY', () => {
         repo = await addFileToDir(storage, repo, '/dir/and/subdir/first_file');
         repo = await addFileToDir(storage, repo, '/dir/and/subdir/second_file');
 
-        const newFileList = await repo.listAllFiles(toRepoDir('/dir/and/'));
+        const newFileList = await repo.listAllFiles('/dir/and/');
         expect(newFileList).toHaveLength(2);
         expect(newFileList.map(({ name }) => name)).toEqual([
             '/dir/and/subdir/first_file',
@@ -461,10 +470,10 @@ describe('Storage interface USING REPOSITORY', () => {
         const { repo, storage } = await setup();
         const uploaded: Blob = await storage.objects.addFile('filename', data('data'));
         // Add the new Blobs to a directory Tree
-        await repo.insertTree(toRepoDir('dir'), [uploaded, uploaded]);
+        await repo.insertTree('dir/', [uploaded, uploaded]);
         const updatedRepo = await repo.commit('my@email.com');
         await storage.pushRepository(updatedRepo);
-        const newFileList = await updatedRepo.listAllFiles(toRepoDir('/dir'));
+        const newFileList = await updatedRepo.listAllFiles('/dir/');
         expect(newFileList.length).toBe(1);
     });
 
@@ -475,10 +484,10 @@ describe('Storage interface USING REPOSITORY', () => {
             await storage.objects.addFile('filename', data('data2')),
         ];
         // Add the new Blobs to a directory Tree
-        await repo.insertTree(toRepoDir('dir'), uploaded);
+        await repo.insertTree('dir/', uploaded);
         const updatedRepo = await repo.commit('my@email.com');
         await storage.pushRepository(updatedRepo);
-        const newFileList = await updatedRepo.listAllFiles(toRepoDir('/dir'));
+        const newFileList = await updatedRepo.listAllFiles('/dir/');
         expect(newFileList).toHaveLength(1);
     });
 
@@ -487,7 +496,7 @@ describe('Storage interface USING REPOSITORY', () => {
         repo = await addFileToDir(storage, repo, '/dir/first_file');
         repo = await addFileToDir(storage, repo, '/dir/second_file');
 
-        const newFileList = await repo.listAllFiles(toRepoDir('/dir'));
+        const newFileList = await repo.listAllFiles('/dir/');
         expect(newFileList).toHaveLength(2);
         expect(newFileList.map(({ name }) => unixBasename(name))).toEqual([
             'first_file',

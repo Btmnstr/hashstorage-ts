@@ -86,7 +86,12 @@ export class HashStorage {
     ) {
         this.logger = logger;
         this.rootStorage = new RootStorage(rootFSops, '/', new NoOpCache(), logger);
-        this.objectStorage = new ObjectStorage(objectFSops ?? rootFSops, 'objects', new SimpleCache<Buffer>(), logger);
+        this.objectStorage = new ObjectStorage(
+            objectFSops ?? rootFSops,
+            'objects',
+            new SimpleCache<Buffer>(),
+            logger
+        );
         this.lockFactory = lockFactory;
     }
 

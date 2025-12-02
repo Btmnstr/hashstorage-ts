@@ -23,8 +23,10 @@ import {
     MergeTrees,
     RepoPath,
     repoPathToString,
-    toRepoDir,
     toRepoPath,
+    ensureRepoDir,
+    ensureRepoFile,
+    ensureRepoPath,
     Tree,
     TreeWithURLs,
     isDirectory,
@@ -111,8 +113,8 @@ export class BaseRepository {
      * NOTE: Always succeeds (maybe not correct?) but returns an
      * empty array if the path doesn't exist.
      */
-    public async findTree(dirPath: RepoDir): Promise<TreeWithURLs> {
-        const normalizedPath = ensureDirname(removeLeadingSlashes(dirPath));
+    public async findTree(dirPath: string | RepoDir): Promise<TreeWithURLs> {
+        const normalizedPath = ensureDirname(removeLeadingSlashes(ensureRepoDir(dirPath)));
         const node = await findNode(await this.root(this.treeHash), normalizedPath);
         const tree = node !== undefined ? await node.contents() : [];
         return this.storage.treeWithURLs(tree);
@@ -123,8 +125,8 @@ export class BaseRepository {
      *
      * Returns the Blob if found, undefined otherwise.
      */
-    public async findFile(filePath: RepoPath): Promise<BlobWithURL | undefined> {
-        const result = await findNode(await this.root(this.treeHash), filePath);
+    public async findFile(filePath: string | RepoPath): Promise<BlobWithURL | undefined> {
+        const result = await findNode(await this.root(this.treeHash), ensureRepoPath(filePath));
         return result !== undefined ? await this.storage.blobWithURL(result) : undefined;
     }
 
@@ -143,7 +145,7 @@ export class BaseRepository {
      * If 'recursive' is true, files and directories from all subdirectories are included.
      */
     public async listAllNodes(
-        dirPath: RepoDir = '/' as RepoDir,
+        dirPath: string | RepoDir = '/',
         recursive: boolean = true
     ): Promise<TreeWithURLs> {
         // Starting from some sub-directory
@@ -172,7 +174,7 @@ export class BaseRepository {
      * If 'recursive' is true, files from all subdirectories are included.
      */
     public async listAllFiles(
-        dirPath: RepoDir = '/' as RepoDir,
+        dirPath: string | RepoDir = '/',
         recursive: boolean = true
     ): Promise<TreeWithURLs> {
         return (await this.listAllNodes(dirPath, recursive)).filter(isBlobFile);
@@ -185,19 +187,23 @@ export class BaseRepository {
      * 2. Add the blob (file-entry) to the directory specified in the file-path
      * 3. Return the resulting root blob
      */
-    public async addFile(filePath: RepoFile, data: Buffer, mimeType?: string): Promise<FSNode> {
-        const [dirPath, fileName] = splitFilePath(filePath);
+    public async addFile(
+        filePath: string | RepoFile,
+        data: Buffer,
+        mimeType?: string
+    ): Promise<FSNode> {
+        const [dirPath, fileName] = splitFilePath(ensureRepoFile(filePath));
         const newBlob = await this.storage.addFile(fileName, data, mimeType);
         return this.addBlobToPath(dirPath, newBlob);
     }
 
-    public async addJsonFile(filePath: RepoFile, any: any): Promise<FSNode> {
+    public async addJsonFile(filePath: string | RepoFile, any: any): Promise<FSNode> {
         const data = Buffer.from(JSON.stringify(sortJson(any)));
-        return this.addFile(filePath, data, JSON_MIME);
+        return this.addFile(ensureRepoFile(filePath), data, JSON_MIME);
     }
 
-    public async remove(filePath: RepoPath): Promise<void> {
-        const [dirPath, fileName] = splitFilePath(filePath);
+    public async remove(filePath: string | RepoPath): Promise<void> {
+        const [dirPath, fileName] = splitFilePath(ensureRepoPath(filePath));
         const existingTree = await this.findTree(dirPath);
         const updatedTree = existingTree.filter((b) => b.name !== fileName);
         this.modified.set(dirPath, updatedTree);
@@ -210,37 +216,42 @@ export class BaseRepository {
         }
     }
 
-    public async move(oldPath: RepoPath, newPath: RepoPath): Promise<void> {
-        const blob = await this.findFile(oldPath);
+    public async move(oldPath: string | RepoPath, newPath: string | RepoPath): Promise<void> {
+        const normalizedOldPath = ensureRepoPath(oldPath);
+        const normalizedNewPath = ensureRepoPath(newPath);
+        const blob = await this.findFile(normalizedOldPath);
         if (blob === undefined) return;
         if (isDirectory(blob)) {
             // Recursively move contents
-            const contents = await this.listAllNodes(toRepoDir(repoPathToString(oldPath)));
+            const contents = await this.listAllNodes(
+                ensureDirname(repoPathToString(normalizedOldPath))
+            );
             for (const node of contents) {
-                if (node.name === repoPathToString(oldPath)) continue;
+                if (node.name === repoPathToString(normalizedOldPath)) continue;
                 const subpath = node.name.replace(
-                    repoPathToString(oldPath),
-                    repoPathToString(newPath)
+                    repoPathToString(normalizedOldPath),
+                    repoPathToString(normalizedNewPath)
                 );
                 await this.move(toRepoPath(node.name), toRepoPath(subpath));
             }
             // After moving all contents, remove original dir
-            await this.remove(oldPath);
+            await this.remove(normalizedOldPath);
         } else {
-            const [newDir, newFileName] = splitFilePath(newPath);
-            await this.remove(oldPath);
+            const [newDir, newFileName] = splitFilePath(normalizedNewPath);
+            await this.remove(normalizedOldPath);
             await this.addBlobToPath(newDir, { ...blob, name: newFileName });
         }
     }
 
     public async insertTree(
-        destination: RepoDir,
+        destination: string | RepoDir,
         tree: Tree,
         mergeTrees: MergeTrees = MergeStrategy.addOrReplaceFiles
     ): Promise<void> {
+        const normalizedDestination = ensureRepoDir(destination);
         for (const blob of distinctBy(byName, tree)) {
             // Move any parts of the path from blob.name to "destination"
-            await this.addBlobToPath(destination, blob, mergeTrees);
+            await this.addBlobToPath(normalizedDestination, blob, mergeTrees);
         }
     }
 
@@ -304,7 +315,7 @@ export class BaseRepository {
         }
 
         // Then, recursively update the parent dir
-        const parentDir = toRepoDir(unixDirname(normalizedPath));
+        const parentDir = ensureDirname(unixDirname(normalizedPath));
         return await this.addBlobToPath(parentDir, newTreeBlob);
     }
 

@@ -70,7 +70,7 @@ export function makeTreeBlob(dirpath: RepoDir, tree: Tree): [Blob, Buffer] {
  * @internal
  */
 export class FileStorageBase {
-  protected readonly logger: Logger;
+    protected readonly logger: Logger;
 
     /**
      * NOTE: the 'Operations' define the real root dir (think "chroot")
@@ -336,7 +336,7 @@ export class ObjectStorage extends FileStorageBase {
      * file contents will be lost (albeit still safely stored).
      */
     public async addFile(filename: string, buffer: Buffer, mimeType?: string): Promise<Blob> {
-        const mime: string = mimeType ?? mimeTypeFor(unixBasename(fileName));
+        const mime: string = mimeType ?? mimeTypeFor(unixBasename(filename));
         const [blob, data] = makeFileBlob(unixBasename(filename), buffer, mime);
         return this.writeBlob(blob, data);
     }

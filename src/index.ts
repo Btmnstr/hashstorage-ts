@@ -73,8 +73,17 @@ export type {
     CommitWithHash,
     CommitWithTags,
     Tags,
+    RepoFile,
+    RepoDir,
+    RepoPath,
 } from './types';
 export type { TreeDiff } from './utils/treediff';
+
+/**
+ * Path conversion utilities
+ * @public
+ */
+export { ensureRepoFile, ensureRepoDir, ensureRepoPath } from './types';
 
 /**
  * Constants
