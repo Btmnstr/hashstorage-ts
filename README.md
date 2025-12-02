@@ -24,7 +24,7 @@ import { HashStorage, LocalFSOperations } from "hashstorage-ts";
 const storage = new HashStorage(new LocalFSOperations("/path/to/storage"));
 
 // Create or get repository
-const repo = await storage.getRepository("my-repo");
+const repo = await storage.findOrCreateRepository("my-repo");
 
 // Add files
 await repo.addFile("/documents/hello.txt", Buffer.from("Hello!"), "text/plain");
@@ -408,6 +408,24 @@ npm run test:coverage
 ```bash
 npm run build
 ```
+
+## Running TypeScript Files
+
+This package uses ES modules. Use `tsx` instead of `ts-node`:
+
+```bash
+npx tsx examples/01-basic-usage.ts
+```
+
+Alternatively, use `ts-node` with the ESM flag:
+
+```bash
+npx ts-node --esm examples/01-basic-usage.ts
+```
+
+**Why?** The package is configured with `"type": "module"` (ESM). Standard
+`ts-node` defaults to CommonJS resolution, which conflicts with ESM imports.
+`tsx` handles this automatically.
 
 ## Requirements
 

@@ -9,7 +9,7 @@
  * - Listing files
  */
 
-import { AssetStorage, Repository, LocalFSOperations } from "../src/index";
+import { HashStorage, Repository, LocalFSOperations } from "../src/index";
 import * as path from "path";
 import * as os from "os";
 
@@ -19,11 +19,11 @@ async function main() {
 	console.log("Using storage directory:", tempDir);
 
 	// Initialize storage with local filesystem
-	const storage = new AssetStorage(new LocalFSOperations(tempDir));
+	const storage = new HashStorage(new LocalFSOperations(tempDir));
 
 	// Get or create a repository
 	const repoName = "my-repo";
-	const repo = await storage.getRepository(repoName);
+	const repo = await storage.findOrCreateRepository(repoName);
 	console.log("Repository:", repoName);
 
 	// Add some files

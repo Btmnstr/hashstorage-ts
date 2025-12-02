@@ -7,15 +7,15 @@
  * - Navigating to previous versions
  */
 
-import { AssetStorage, Repository, MemoryFSOperations } from "../src/index";
+import { HashStorage, Repository, MemoryFSOperations } from "../src/index";
 
 async function main() {
 	// Use in-memory storage for this example
-	const storage = new AssetStorage(new MemoryFSOperations());
+	const storage = new HashStorage(new MemoryFSOperations());
 	const repoName = "versioned-repo";
 
 	// Create repository
-	let repo = await storage.getRepository(repoName);
+	let repo = await storage.findOrCreateRepository(repoName);
 
 	// First commit
 	await repo.addFile("/config.json", Buffer.from('{"version": 1}'), "application/json");
