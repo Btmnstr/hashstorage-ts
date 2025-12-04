@@ -160,15 +160,3 @@ export {
  * @public
  */
 export { compareTrees, commitMessage } from './utils/treediff';
-
-/**
- * CLI utilities for local filesystem operations
- * @public
- */
-export {
-    localAssetsRepo,
-    addLocal,
-    fileTypeFromBuffer,
-    clone_repository_blobs,
-    checkout_working_tree,
-} from './utils/cli';

@@ -1,19 +1,20 @@
 import * as asyncfs from 'fs/promises';
 import * as syncfs from 'fs';
 import * as path from 'path';
-import { HashStorage } from '../hashstorage';
-import { Repository } from '../repository';
-import { Blob, JSON_MIME, toRepoFile } from '../types';
-import { JsonInMemoryFSOperations } from '../filesystem';
-import { ensureDirname, removeLeadingSlashes } from './path';
-import { fileTypeFromBuffer } from './filetype';
+import {
+    HashStorage,
+    Repository,
+    JsonInMemoryFSOperations,
+    JSON_MIME,
+} from '../src/index';
+import { Blob, toRepoFile } from '../src/types';
+import { ensureDirname, removeLeadingSlashes } from '../src/utils/path';
+import { fileTypeFromBuffer } from '../src/utils/filetype';
 
 /**
- * This file contains misc functions for implementation of CLI-tools.
+ * Helper functions for the CLI tool.
+ * Not part of the main NPM package.
  */
-
-// Re-export fileTypeFromBuffer for backward compatibility
-export { fileTypeFromBuffer } from './filetype';
 
 async function glob(dir: string, filelist: string[] = []): Promise<string[]> {
     const files = await asyncfs.readdir(dir);
@@ -39,7 +40,10 @@ export async function localAssetsRepo(repoName: string, dirPath: string): Promis
     for (const filename of await glob(baseDir)) {
         const inRepoFilename = filename.replace(baseDir, '');
         const inRepoPath = ensureDirname(path.dirname(inRepoFilename));
-        if (!path.dirname(inRepoFilename).startsWith('/.sta')) {
+        if (
+            !path.dirname(inRepoFilename).startsWith('/.sta') &&
+            !path.dirname(inRepoFilename).startsWith('/.hs')
+        ) {
             const data = await asyncfs.readFile(filename);
             const { mime } = fileTypeFromBuffer(data) ?? { mime: 'application/octet-stream' };
             const blob = await storage.objects.addFile(inRepoFilename, data, mime);
@@ -68,7 +72,7 @@ async function _addDir(
     const dirEntries = await asyncfs.readdir(dirPath, { withFileTypes: true });
     const tree = await Promise.all(
         dirEntries
-            .filter((entry) => entry.name !== '.sta')
+            .filter((entry) => entry.name !== '.sta' && entry.name !== '.hs')
             .map((entry) => addLocal(repository, path.join(dirPath, entry.name), dstPathMap))
     );
     return repository.storage.addTree(dstPathMap(dirPath), tree);
