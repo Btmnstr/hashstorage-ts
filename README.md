@@ -52,13 +52,26 @@ await repo.addFile("/doc1.txt", Buffer.from("Hello"));
 await repo.addFile("/doc2.txt", Buffer.from("Hello")); // Not stored again
 ```
 
+### Reading Files
+
+```typescript
+// Read binary file (throws NotFoundError if missing)
+const data = await repo.readFile("/documents/image.png");
+
+// Read JSON file (parsed)
+const config = await repo.readJsonFile<Config>("/config.json");
+
+// Check if file exists (returns undefined if missing)
+const file = await repo.findFile("/maybe.txt");
+```
+
 ### Version History
 
 Full Git-like commit history:
 
 ```typescript
 // Make multiple commits
-let repo = await storage.getRepository("my-repo");
+let repo = await storage.findOrCreateRepository("my-repo");
 await repo.addFile("/file.txt", Buffer.from("v1"));
 repo = await repo.commit("user@example.com", "Version 1");
 
@@ -353,12 +366,16 @@ Main storage coordinator:
 Version-controlled file management:
 
 - `addFile(path, data, mime)` - Add or update file
+- `addJsonFile(path, data)` - Add JSON file
+- `readFile(path)` - Read file (throws if not found)
+- `readJsonFile<T>(path)` - Read and parse JSON file
+- `findFile(path)` - Find file (returns undefined if not found)
 - `remove(path)` - Delete file
 - `move(oldPath, newPath)` - Rename/move file
 - `commit(email, message)` - Create commit
 - `log()` - Iterate commit history
+- `stepBack()` - Navigate to previous commit
 - `listAllFiles(dir)` - List all files
-- `findFile(path)` - Find file by path
 
 ### Operations
 

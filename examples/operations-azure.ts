@@ -10,7 +10,7 @@
  *
  * Usage:
  *   import { AzureBlobOperations } from './examples/operations-azure';
- *   import { AssetStorage } from 'hashstorage-ts';
+ *   import { HashStorage } from 'hashstorage-ts';
  *
  *   const ops = new AzureBlobOperations(
  *     'https://myaccount.blob.core.windows.net',
@@ -18,7 +18,7 @@
  *     'mycontainer',
  *     'accountkey'
  *   );
- *   const storage = new AssetStorage(ops);
+ *   const storage = new HashStorage(ops);
  *
  * Environment variables (alternative to constructor args):
  *   AZURE_STORAGE_ACCOUNT_URL
@@ -181,10 +181,10 @@ async function example() {
     const ops = new AzureBlobOperations(accountURL, accountName, containerName, accountKey);
 
     // Use with HashStorage
-    const { AssetStorage } = require("../src/index");
-    const storage = new AssetStorage(ops);
+    const { HashStorage } = require("../src/index");
+    const storage = new HashStorage(ops);
 
-    const repo = await storage.getRepository("my-repo");
+    const repo = await storage.findOrCreateRepository("my-repo");
     await repo.addFile("/test.txt", Buffer.from("Hello Azure!"), "text/plain");
     const updated = await repo.commit("user@example.com", "Test commit");
     await storage.pushRepository(updated);

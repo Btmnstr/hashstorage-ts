@@ -50,6 +50,10 @@ async function main() {
 		console.log(" -", file.name);
 	}
 
+	// Read file back
+	const content = await updated.readFile("/documents/hello.txt");
+	console.log("\nFile content:", content.toString());
+
 	// Tag the commit
 	await storage.addTag(updated.headCommit, "v1.0.0");
 	console.log("\nTagged commit as v1.0.0");

@@ -244,10 +244,10 @@ async function exampleAWS() {
         },
     });
 
-    const { AssetStorage } = require("../src/index");
-    const storage = new AssetStorage(ops);
+    const { HashStorage } = require("../src/index");
+    const storage = new HashStorage(ops);
 
-    const repo = await storage.getRepository("my-repo");
+    const repo = await storage.findOrCreateRepository("my-repo");
     await repo.addFile("/test.txt", Buffer.from("Hello S3!"), "text/plain");
     const updated = await repo.commit("user@example.com", "Test commit");
     await storage.pushRepository(updated);
@@ -271,10 +271,10 @@ async function exampleCloudflareR2() {
         },
     });
 
-    const { AssetStorage } = require("../src/index");
-    const storage = new AssetStorage(ops);
+    const { HashStorage } = require("../src/index");
+    const storage = new HashStorage(ops);
 
-    const repo = await storage.getRepository("my-repo");
+    const repo = await storage.findOrCreateRepository("my-repo");
     await repo.addFile("/test.txt", Buffer.from("Hello R2!"), "text/plain");
     const updated = await repo.commit("user@example.com", "Test commit");
     await storage.pushRepository(updated);
@@ -296,10 +296,10 @@ async function exampleBackblazeB2() {
         },
     });
 
-    const { AssetStorage } = require("../src/index");
-    const storage = new AssetStorage(ops);
+    const { HashStorage } = require("../src/index");
+    const storage = new HashStorage(ops);
 
-    const repo = await storage.getRepository("my-repo");
+    const repo = await storage.findOrCreateRepository("my-repo");
     await repo.addFile("/test.txt", Buffer.from("Hello B2!"), "text/plain");
     const updated = await repo.commit("user@example.com", "Test commit");
     await storage.pushRepository(updated);

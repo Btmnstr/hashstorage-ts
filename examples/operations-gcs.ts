@@ -16,10 +16,10 @@
  *
  * Usage:
  *   import { GoogleCloudStorageOperations } from './examples/operations-gcs';
- *   import { AssetStorage } from 'hashstorage-ts';
+ *   import { HashStorage } from 'hashstorage-ts';
  *
  *   const ops = new GoogleCloudStorageOperations('my-bucket-name');
- *   const storage = new AssetStorage(ops);
+ *   const storage = new HashStorage(ops);
  *
  * Environment variables:
  *   GCS_BUCKET_NAME - The GCS bucket name
@@ -170,10 +170,10 @@ async function example() {
     const ops = new GoogleCloudStorageOperations(bucketName);
 
     // Use with HashStorage
-    const { AssetStorage } = require("../src/index");
-    const storage = new AssetStorage(ops);
+    const { HashStorage } = require("../src/index");
+    const storage = new HashStorage(ops);
 
-    const repo = await storage.getRepository("my-repo");
+    const repo = await storage.findOrCreateRepository("my-repo");
     await repo.addFile("/test.txt", Buffer.from("Hello GCS!"), "text/plain");
     const updated = await repo.commit("user@example.com", "Test commit");
     await storage.pushRepository(updated);
