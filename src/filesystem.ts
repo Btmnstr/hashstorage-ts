@@ -6,7 +6,7 @@ import { removeLeadingSlashes } from './utils/path';
 import { distinct } from './utils/array';
 import { JSON_MIME } from './types';
 import { glob } from 'glob';
-import { NotFoundError } from './errors';
+import { NotFoundError, StorageError } from './errors';
 
 /*
  * FILE SYSTEM INTERFACE
@@ -131,8 +131,13 @@ export class LocalFSOperations implements Operations {
             const handle = await fs.open(localFilePath, 'r');
             const read = await handle.read(buffer, 0, length, position);
             await handle.close();
-            if (read.bytesRead != length) return Promise.reject('Failed to read');
-            return Promise.resolve(buffer);
+            if (read.bytesRead != length) {
+                throw new StorageError(
+                    `Partial read: expected ${length} bytes, got ${read.bytesRead}`,
+                    { filePath: localFilePath, expected: length, actual: read.bytesRead }
+                );
+            }
+            return buffer;
         }
         return fs.readFile(localFilePath);
     }

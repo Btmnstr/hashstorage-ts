@@ -1,5 +1,6 @@
 import * as path from 'path';
 import { createHash } from 'node:crypto';
+import { ValidationError } from './errors';
 import {
     unixBasename,
     byName,
@@ -30,17 +31,33 @@ export type Hash = string & { readonly __brand: 'Hash' };
  */
 export function toHash(str: string, lengthLimit: number = 6): Hash {
     if (str.length < lengthLimit) {
-        throw new Error(`Hash too short: ${str.length} < ${lengthLimit}`);
+        throw new ValidationError(`Hash too short: ${str.length} < ${lengthLimit}`, {
+            value: str,
+            actualLength: str.length,
+            minimumLength: lengthLimit,
+            suggestion: `Hash must be ${lengthLimit}-40 hex characters`,
+        });
     }
     if (str.length > 40) {
-        throw new Error(`Hash too long: ${str.length} > 40 (SHA-1 max)`);
+        throw new ValidationError(`Hash too long: ${str.length} > 40 (SHA-1 max)`, {
+            value: str,
+            actualLength: str.length,
+            maximumLength: 40,
+            suggestion: 'Hash must be at most 40 hex characters (SHA-1)',
+        });
     }
     const upper = str.toUpperCase();
     if (upper.match(/[^0-9A-F]/)) {
-        throw new Error(`Invalid hash characters: ${str}`);
+        throw new ValidationError(`Invalid hash characters: ${str}`, {
+            value: str,
+            suggestion: 'Hash must contain only hex characters (0-9, a-f)',
+        });
     }
     if (!upper.match(/^[0-9A-F]{6,40}$/)) {
-        throw new Error(`Invalid hash format: ${str}`);
+        throw new ValidationError(`Invalid hash format: ${str}`, {
+            value: str,
+            suggestion: 'Hash must be 6-40 hex characters',
+        });
     }
     return str as Hash;
 }
@@ -87,11 +104,17 @@ export function toRepoFile(str: string): RepoFile {
     // Normalize and resolve the path first
     const normalized = resolvePath(str);
     if (normalized.endsWith('/') && normalized !== '/') {
-        throw new Error(`RepoFile cannot end with '/': ${str}`);
+        throw new ValidationError(`RepoFile cannot end with '/': ${str}`, {
+            value: str,
+            suggestion: 'File paths must not end with /',
+        });
     }
     // Root '/' is special - it's a directory, not a file
     if (normalized === '/' || normalized === '') {
-        throw new Error(`RepoFile cannot be root: ${str}`);
+        throw new ValidationError(`RepoFile cannot be root: ${str}`, {
+            value: str,
+            suggestion: 'Use a file path like /dir/file.txt',
+        });
     }
     return normalized as RepoFile;
 }
@@ -106,7 +129,10 @@ export function toRepoDir(str: string): RepoDir {
         return '/' as RepoDir;
     }
     if (!normalized.endsWith('/')) {
-        throw new Error(`RepoDir must end with '/': ${str}`);
+        throw new ValidationError(`RepoDir must end with '/': ${str}`, {
+            value: str,
+            suggestion: 'Directory paths must end with /',
+        });
     }
     return normalized as RepoDir;
 }

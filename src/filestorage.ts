@@ -169,6 +169,7 @@ export class RootStorage extends FileStorageBase {
             const contents = await this.readFile(repositoryId);
             return toHash(contents.toString('utf8'));
         } catch (e) {
+            this.logger.debug('HEAD not found, returning INVALID_HASH', { repositoryId });
             return INVALID_HASH;
         }
     }
