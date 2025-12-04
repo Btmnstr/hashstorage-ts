@@ -1,4 +1,5 @@
 import { commitIterator, makeTreeBlob, ObjectStorage } from './filestorage';
+import { NotFoundError } from './errors';
 import {
     Blob,
     BlobWithURL,
@@ -128,6 +129,32 @@ export class BaseRepository {
     public async findFile(filePath: string | RepoPath): Promise<BlobWithURL | undefined> {
         const result = await findNode(await this.root(this.treeHash), ensureRepoPath(filePath));
         return result !== undefined ? await this.storage.blobWithURL(result) : undefined;
+    }
+
+    /**
+     * Read the contents of a file by path.
+     *
+     * Throws NotFoundError if the file doesn't exist.
+     */
+    public async readFile(filePath: string | RepoPath): Promise<Buffer> {
+        const blob = await this.findFile(filePath);
+        if (blob === undefined) {
+            throw new NotFoundError(`File not found: ${filePath}`, {
+                path: filePath,
+                repository: this.identifier,
+            });
+        }
+        return this.storage.readBuffer(blob.hash);
+    }
+
+    /**
+     * Read and parse a JSON file.
+     *
+     * Throws NotFoundError if the file doesn't exist.
+     */
+    public async readJsonFile<T>(filePath: string | RepoPath): Promise<T> {
+        const buffer = await this.readFile(filePath);
+        return JSON.parse(buffer.toString('utf-8')) as T;
     }
 
     /**

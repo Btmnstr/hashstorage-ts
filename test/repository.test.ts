@@ -12,7 +12,8 @@ import { makeTreeBlob } from '../src/filestorage';
 import { Repository } from '../src/repository';
 import { byName } from '../src/utils/path';
 import { iterToArray, sortBy } from '../src/utils/array';
-import { makeTree, MockOperations } from './helpers';
+import { makeTree, MockOperations, data } from './helpers';
+import { NotFoundError } from '../src/errors';
 
 describe('Repository (Empty)', function () {
     let mockOps = new MockOperations();
@@ -456,5 +457,57 @@ describe('Repository modify contents', function () {
             '/new-dir/file0',
             '/new-dir/file1',
         ]);
+    });
+});
+
+describe('Repository read files', function () {
+    const setup = async () => {
+        const mockOps = new MockOperations();
+        const storage = new HashStorage(mockOps);
+        const repo = await storage.findOrCreateRepository('org-id', 'email');
+        return { mockOps, storage, repo };
+    };
+
+    test('readFile() returns Buffer for existing file', async function () {
+        const { repo } = await setup();
+        const content = 'hello world';
+        await repo.addFile('/test.txt', data(content), 'text/plain');
+        const buffer = await repo.readFile('/test.txt');
+        expect(buffer.toString()).toBe(content);
+    });
+
+    test('readFile() throws NotFoundError for non-existent file', async function () {
+        const { repo } = await setup();
+        await expect(repo.readFile('/does-not-exist.txt')).rejects.toThrow(NotFoundError);
+    });
+
+    test('readFile() includes path and repository in error context', async function () {
+        const { repo } = await setup();
+        try {
+            await repo.readFile('/missing.txt');
+            fail('Expected NotFoundError');
+        } catch (e) {
+            expect(e).toBeInstanceOf(NotFoundError);
+            expect((e as NotFoundError).context?.path).toBe('/missing.txt');
+            expect((e as NotFoundError).context?.repository).toBe('org-id');
+        }
+    });
+
+    test('readJsonFile() parses JSON and returns typed result', async function () {
+        const { repo } = await setup();
+        interface Config {
+            name: string;
+            count: number;
+        }
+        const config: Config = { name: 'test', count: 42 };
+        await repo.addJsonFile('/config.json', config);
+        const result = await repo.readJsonFile<Config>('/config.json');
+        expect(result.name).toBe('test');
+        expect(result.count).toBe(42);
+    });
+
+    test('readJsonFile() throws NotFoundError for non-existent file', async function () {
+        const { repo } = await setup();
+        await expect(repo.readJsonFile('/missing.json')).rejects.toThrow(NotFoundError);
     });
 });
