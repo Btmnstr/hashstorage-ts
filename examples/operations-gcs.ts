@@ -26,7 +26,7 @@
  *   GOOGLE_APPLICATION_CREDENTIALS - Path to service account key file (standard GCP auth)
  */
 
-import { Operations } from "../src/filesystem";
+import { Operations } from '../src/filesystem';
 
 // Optional import - only available if @google-cloud/storage is installed
 type Storage = any;
@@ -39,7 +39,7 @@ export class GoogleCloudStorageOperations implements Operations {
 
     constructor(bucketName: string, options?: any) {
         try {
-            const { Storage } = require("@google-cloud/storage");
+            const { Storage } = require('@google-cloud/storage');
 
             // Initialize the Storage client
             // If options are provided, use them; otherwise rely on GOOGLE_APPLICATION_CREDENTIALS
@@ -47,8 +47,8 @@ export class GoogleCloudStorageOperations implements Operations {
             this.bucket = this.storage.bucket(bucketName);
         } catch (error) {
             throw new Error(
-                "Google Cloud Storage requires @google-cloud/storage to be installed. " +
-                "Install it with: npm install @google-cloud/storage"
+                'Google Cloud Storage requires @google-cloud/storage to be installed. ' +
+                    'Install it with: npm install @google-cloud/storage'
             );
         }
     }
@@ -68,14 +68,14 @@ export class GoogleCloudStorageOperations implements Operations {
      */
     async listFiles(dirPath: string): Promise<string[]> {
         // Remove leading slashes and ensure trailing slash for prefix
-        const prefix = dirPath.replace(/^\/+/, "");
-        const normalizedPrefix = prefix && !prefix.endsWith("/") ? prefix + "/" : prefix;
+        const prefix = dirPath.replace(/^\/+/, '');
+        const normalizedPrefix = prefix && !prefix.endsWith('/') ? prefix + '/' : prefix;
 
         const options = normalizedPrefix ? { prefix: normalizedPrefix } : {};
         const [files] = await this.bucket.getFiles(options);
 
         // Return paths with leading slash to match filesystem conventions
-        return files.map((file: File) => "/" + file.name);
+        return files.map((file: File) => '/' + file.name);
     }
 
     /**
@@ -84,7 +84,7 @@ export class GoogleCloudStorageOperations implements Operations {
      * Supports optional byte range reading (position and length)
      */
     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
-        const gcsPath = filePath.replace(/^\/+/, "");
+        const gcsPath = filePath.replace(/^\/+/, '');
         const file = this.bucket.file(gcsPath);
 
         if (position !== undefined && length !== undefined) {
@@ -108,7 +108,7 @@ export class GoogleCloudStorageOperations implements Operations {
      * Sets appropriate metadata including content-type and cache-control
      */
     async writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void> {
-        const gcsPath = filePath.replace(/^\/+/, "");
+        const gcsPath = filePath.replace(/^\/+/, '');
         const file = this.bucket.file(gcsPath);
 
         // Save the buffer with metadata
@@ -116,7 +116,7 @@ export class GoogleCloudStorageOperations implements Operations {
             metadata: {
                 contentType: mimeType,
                 // Cache for 1 year - content-addressed storage means content never changes
-                cacheControl: "public,immutable,max-age=31536000",
+                cacheControl: 'public,immutable,max-age=31536000',
             },
             // Ensure we're writing the data, not appending
             resumable: false,
@@ -135,7 +135,7 @@ export class GoogleCloudStorageOperations implements Operations {
      * - Use a CDN in front of GCS and return the CDN URL
      */
     async composeAccessURL(objectPath: string): Promise<string> {
-        const gcsPath = objectPath.replace(/^\/+/, "");
+        const gcsPath = objectPath.replace(/^\/+/, '');
         const file = this.bucket.file(gcsPath);
 
         // Option 1: Return public URL (works if bucket is public)
@@ -158,31 +158,31 @@ export class GoogleCloudStorageOperations implements Operations {
  * Example usage
  */
 async function example() {
-    const bucketName = process.env.GCS_BUCKET_NAME || "";
+    const bucketName = process.env.GCS_BUCKET_NAME || '';
 
     if (!bucketName) {
-        console.log("Please set environment variables:");
-        console.log("  GCS_BUCKET_NAME - Your GCS bucket name");
-        console.log("  GOOGLE_APPLICATION_CREDENTIALS - Path to service account key file");
+        console.log('Please set environment variables:');
+        console.log('  GCS_BUCKET_NAME - Your GCS bucket name');
+        console.log('  GOOGLE_APPLICATION_CREDENTIALS - Path to service account key file');
         return;
     }
 
     const ops = new GoogleCloudStorageOperations(bucketName);
 
     // Use with HashStorage
-    const { HashStorage } = require("../src/index");
+    const { HashStorage } = require('../src/index');
     const storage = new HashStorage(ops);
 
-    const repo = await storage.findOrCreateRepository("my-repo");
-    await repo.addFile("/test.txt", Buffer.from("Hello GCS!"), "text/plain");
-    const updated = await repo.commit("user@example.com", "Test commit");
+    const repo = await storage.findOrCreateRepository('my-repo');
+    await repo.addFile('/test.txt', Buffer.from('Hello GCS!'), 'text/plain');
+    const updated = await repo.commit('user@example.com', 'Test commit');
     await storage.pushRepository(updated);
 
-    console.log("Successfully stored to Google Cloud Storage!");
+    console.log('Successfully stored to Google Cloud Storage!');
 
     // List files
-    const files = await ops.listFiles("/");
-    console.log("Files in GCS:", files);
+    const files = await ops.listFiles('/');
+    console.log('Files in GCS:', files);
 }
 
 // Run example if executed directly

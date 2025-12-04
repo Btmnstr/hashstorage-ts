@@ -106,10 +106,15 @@ export class MemoryFSOperations implements Operations {
  * on the Node 'fs' module).
  */
 export class LocalFSOperations implements Operations {
+    private readonly urlPrefix: string;
+
     constructor(
         private readonly hostLocalRootDir: string,
-        private readonly urlPrefix: string
-    ) {}
+        urlPrefix?: string
+    ) {
+        // Default to file:// URL pointing to the local storage directory
+        this.urlPrefix = urlPrefix ?? `file://${path.resolve(hostLocalRootDir)}`;
+    }
 
     async mkdir(dirPath: string): Promise<void> {
         const localFilePath = path.join(this.hostLocalRootDir, dirPath);

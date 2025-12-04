@@ -27,7 +27,7 @@
  *   AZURE_STORAGE_ACCOUNT_KEY
  */
 
-import { Operations } from "../src/filesystem";
+import { Operations } from '../src/filesystem';
 
 // Optional import - only available if @azure/storage-blob is installed
 type BlobServiceClient = any;
@@ -46,7 +46,10 @@ export class AzureBlobOperations implements Operations {
     ) {
         // Dynamic import to avoid requiring @azure/storage-blob as a dependency
         try {
-            const { BlobServiceClient, StorageSharedKeyCredential } = require("@azure/storage-blob");
+            const {
+                BlobServiceClient,
+                StorageSharedKeyCredential,
+            } = require('@azure/storage-blob');
 
             const credential = new StorageSharedKeyCredential(accountName, accountKey);
             const blobServiceClient: BlobServiceClient = new BlobServiceClient(
@@ -56,8 +59,8 @@ export class AzureBlobOperations implements Operations {
             this.containerClient = blobServiceClient.getContainerClient(containerName);
         } catch (error) {
             throw new Error(
-                "Azure Blob Storage requires @azure/storage-blob to be installed. " +
-                "Install it with: npm install @azure/storage-blob"
+                'Azure Blob Storage requires @azure/storage-blob to be installed. ' +
+                    'Install it with: npm install @azure/storage-blob'
             );
         }
     }
@@ -77,15 +80,15 @@ export class AzureBlobOperations implements Operations {
      */
     async listFiles(dirPath: string): Promise<string[]> {
         // Remove leading slashes and ensure trailing slash for prefix
-        const prefix = dirPath.replace(/^\/+/, "");
-        const normalizedPrefix = prefix && !prefix.endsWith("/") ? prefix + "/" : prefix;
+        const prefix = dirPath.replace(/^\/+/, '');
+        const normalizedPrefix = prefix && !prefix.endsWith('/') ? prefix + '/' : prefix;
 
         const files: string[] = [];
 
         // List all blobs with the given prefix
         for await (const blob of this.containerClient.listBlobsFlat({ prefix: normalizedPrefix })) {
             // Return paths with leading slash to match filesystem conventions
-            files.push("/" + blob.name);
+            files.push('/' + blob.name);
         }
 
         return files;
@@ -97,7 +100,7 @@ export class AzureBlobOperations implements Operations {
      * Supports optional byte range reading (position and length)
      */
     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
-        const blobPath = filePath.replace(/^\/+/, "");
+        const blobPath = filePath.replace(/^\/+/, '');
         const blobClient = this.containerClient.getBlobClient(blobPath);
 
         if (position !== undefined && length !== undefined) {
@@ -112,7 +115,7 @@ export class AzureBlobOperations implements Operations {
         const chunks: Buffer[] = [];
 
         if (!downloadResponse.readableStreamBody) {
-            throw new Error("No readable stream in download response");
+            throw new Error('No readable stream in download response');
         }
 
         // Consume the stream and collect chunks
@@ -129,14 +132,14 @@ export class AzureBlobOperations implements Operations {
      * Sets appropriate HTTP headers including content-type and cache-control
      */
     async writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void> {
-        const blobPath = filePath.replace(/^\/+/, "");
+        const blobPath = filePath.replace(/^\/+/, '');
         const blockBlobClient = this.containerClient.getBlockBlobClient(blobPath);
 
-        const { BlobHTTPHeaders } = require("@azure/storage-blob");
+        const { BlobHTTPHeaders } = require('@azure/storage-blob');
         const headers: BlobHTTPHeaders = {
             blobContentType: mimeType,
             // Cache for 1 year - content-addressed storage means content never changes
-            blobCacheControl: "public,immutable,max-age=31536000",
+            blobCacheControl: 'public,immutable,max-age=31536000',
         };
 
         await blockBlobClient.upload(data, data.length, {
@@ -151,7 +154,7 @@ export class AzureBlobOperations implements Operations {
      * to return a CDN URL by replacing the domain.
      */
     async composeAccessURL(objectPath: string): Promise<string> {
-        const blobPath = objectPath.replace(/^\/+/, "");
+        const blobPath = objectPath.replace(/^\/+/, '');
         const blobClient = this.containerClient.getBlobClient(blobPath);
 
         // Return the direct blob URL
@@ -164,32 +167,32 @@ export class AzureBlobOperations implements Operations {
  */
 async function example() {
     // Configuration from environment variables
-    const accountURL = process.env.AZURE_STORAGE_ACCOUNT_URL || "";
-    const accountName = process.env.AZURE_STORAGE_ACCOUNT_NAME || "";
-    const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME || "";
-    const accountKey = process.env.AZURE_STORAGE_ACCOUNT_KEY || "";
+    const accountURL = process.env.AZURE_STORAGE_ACCOUNT_URL || '';
+    const accountName = process.env.AZURE_STORAGE_ACCOUNT_NAME || '';
+    const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME || '';
+    const accountKey = process.env.AZURE_STORAGE_ACCOUNT_KEY || '';
 
     if (!accountURL || !accountName || !containerName || !accountKey) {
-        console.log("Please set environment variables:");
-        console.log("  AZURE_STORAGE_ACCOUNT_URL");
-        console.log("  AZURE_STORAGE_ACCOUNT_NAME");
-        console.log("  AZURE_STORAGE_CONTAINER_NAME");
-        console.log("  AZURE_STORAGE_ACCOUNT_KEY");
+        console.log('Please set environment variables:');
+        console.log('  AZURE_STORAGE_ACCOUNT_URL');
+        console.log('  AZURE_STORAGE_ACCOUNT_NAME');
+        console.log('  AZURE_STORAGE_CONTAINER_NAME');
+        console.log('  AZURE_STORAGE_ACCOUNT_KEY');
         return;
     }
 
     const ops = new AzureBlobOperations(accountURL, accountName, containerName, accountKey);
 
     // Use with HashStorage
-    const { HashStorage } = require("../src/index");
+    const { HashStorage } = require('../src/index');
     const storage = new HashStorage(ops);
 
-    const repo = await storage.findOrCreateRepository("my-repo");
-    await repo.addFile("/test.txt", Buffer.from("Hello Azure!"), "text/plain");
-    const updated = await repo.commit("user@example.com", "Test commit");
+    const repo = await storage.findOrCreateRepository('my-repo');
+    await repo.addFile('/test.txt', Buffer.from('Hello Azure!'), 'text/plain');
+    const updated = await repo.commit('user@example.com', 'Test commit');
     await storage.pushRepository(updated);
 
-    console.log("Successfully stored to Azure Blob Storage!");
+    console.log('Successfully stored to Azure Blob Storage!');
 }
 
 // Run example if executed directly

@@ -55,7 +55,7 @@
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "lint": "eslint src test --ext .ts",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"examples/**/*.ts\" \"tool/**/*.ts\"",
     "prepublishOnly": "npm run build && npm test",
     "clean": "rm -rf dist"
   },

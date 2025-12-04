@@ -3,6 +3,7 @@
 Content-addressable version-controlled file storage for TypeScript/Node.js
 
 A Git-inspired storage system providing:
+
 - ✓ Content-based deduplication
 - ✓ Full version history with commits
 - ✓ Multiple storage backends (local filesystem, cloud storage, memory)
@@ -18,25 +19,25 @@ npm install hashstorage-ts
 ## Quick Start
 
 ```typescript
-import { HashStorage, LocalFSOperations } from "hashstorage-ts";
+import { HashStorage, LocalFSOperations } from 'hashstorage-ts';
 
 // Initialize storage
-const storage = new HashStorage(new LocalFSOperations("/path/to/storage"));
+const storage = new HashStorage(new LocalFSOperations('/path/to/storage'));
 
 // Create or get repository
-const repo = await storage.findOrCreateRepository("my-repo");
+const repo = await storage.findOrCreateRepository('my-repo');
 
 // Add files
-await repo.addFile("/documents/hello.txt", Buffer.from("Hello!"), "text/plain");
+await repo.addFile('/documents/hello.txt', Buffer.from('Hello!'), 'text/plain');
 
 // Commit changes
-const updated = await repo.commit("user@example.com", "Initial commit");
+const updated = await repo.commit('user@example.com', 'Initial commit');
 
 // Push to storage
 await storage.pushRepository(updated);
 
 // List files
-const files = await updated.listAllFiles("/");
+const files = await updated.listAllFiles('/');
 console.log(files);
 ```
 
@@ -48,21 +49,21 @@ Files are stored by their SHA-1 hash, providing automatic deduplication:
 
 ```typescript
 // Same content = same hash = stored once
-await repo.addFile("/doc1.txt", Buffer.from("Hello"));
-await repo.addFile("/doc2.txt", Buffer.from("Hello")); // Not stored again
+await repo.addFile('/doc1.txt', Buffer.from('Hello'));
+await repo.addFile('/doc2.txt', Buffer.from('Hello')); // Not stored again
 ```
 
 ### Reading Files
 
 ```typescript
 // Read binary file (throws NotFoundError if missing)
-const data = await repo.readFile("/documents/image.png");
+const data = await repo.readFile('/documents/image.png');
 
 // Read JSON file (parsed)
-const config = await repo.readJsonFile<Config>("/config.json");
+const config = await repo.readJsonFile<Config>('/config.json');
 
 // Check if file exists (returns undefined if missing)
-const file = await repo.findFile("/maybe.txt");
+const file = await repo.findFile('/maybe.txt');
 ```
 
 ### Version History
@@ -71,16 +72,16 @@ Full Git-like commit history:
 
 ```typescript
 // Make multiple commits
-let repo = await storage.findOrCreateRepository("my-repo");
-await repo.addFile("/file.txt", Buffer.from("v1"));
-repo = await repo.commit("user@example.com", "Version 1");
+let repo = await storage.findOrCreateRepository('my-repo');
+await repo.addFile('/file.txt', Buffer.from('v1'));
+repo = await repo.commit('user@example.com', 'Version 1');
 
-await repo.addFile("/file.txt", Buffer.from("v2"));
-repo = await repo.commit("user@example.com", "Version 2");
+await repo.addFile('/file.txt', Buffer.from('v2'));
+repo = await repo.commit('user@example.com', 'Version 2');
 
 // View history
 for await (const commit of repo.log()) {
-	console.log(commit.message, commit.time);
+    console.log(commit.message, commit.time);
 }
 ```
 
@@ -89,11 +90,14 @@ for await (const commit of repo.log()) {
 Choose your storage backend:
 
 ```typescript
-// Local filesystem
-new LocalFSOperations("/path/to/storage")
+// Local filesystem (uses file:// URLs by default)
+new LocalFSOperations('/path/to/storage');
+
+// Local filesystem with custom URL prefix (for web serving)
+new LocalFSOperations('/var/www/assets', '/assets');
 
 // In-memory (for testing)
-new MemoryFSOperations()
+new MemoryFSOperations();
 ```
 
 **Cloud Storage**: See [Cloud Storage Examples](#cloud-storage-examples) below for Azure, Google Cloud, AWS S3, Cloudflare R2, and Backblaze B2.
@@ -103,8 +107,8 @@ new MemoryFSOperations()
 Tag important commits:
 
 ```typescript
-await storage.addTag(commit, "v1.0.0");
-const tagged = await storage.getRepository("my-repo", "v1.0.0");
+await storage.addTag(commit, 'v1.0.0');
+const tagged = await storage.findExistingRepository('my-repo', 'v1.0.0');
 ```
 
 ## Cloud Storage Examples
@@ -119,10 +123,10 @@ See [examples/operations-azure.ts](./examples/operations-azure.ts) for a complet
 import { AzureBlobOperations } from './examples/operations-azure';
 
 const ops = new AzureBlobOperations(
-  'https://myaccount.blob.core.windows.net',
-  'myaccount',
-  'mycontainer',
-  'accountkey'
+    'https://myaccount.blob.core.windows.net',
+    'myaccount',
+    'mycontainer',
+    'accountkey'
 );
 const storage = new HashStorage(ops);
 ```
@@ -152,12 +156,12 @@ See [examples/operations-s3.ts](./examples/operations-s3.ts) for a complete impl
 import { S3Operations } from './examples/operations-s3';
 
 const ops = new S3Operations({
-  region: 'us-east-1',
-  bucket: 'my-bucket',
-  credentials: {
-    accessKeyId: 'YOUR_ACCESS_KEY',
-    secretAccessKey: 'YOUR_SECRET_KEY',
-  }
+    region: 'us-east-1',
+    bucket: 'my-bucket',
+    credentials: {
+        accessKeyId: 'YOUR_ACCESS_KEY',
+        secretAccessKey: 'YOUR_SECRET_KEY',
+    },
 });
 const storage = new HashStorage(ops);
 ```
@@ -170,13 +174,13 @@ Cloudflare R2 is S3-compatible. Use the same `S3Operations` class with a custom 
 
 ```typescript
 const ops = new S3Operations({
-  region: 'auto',
-  bucket: 'my-bucket',
-  endpoint: 'https://ACCOUNT_ID.r2.cloudflarestorage.com',
-  credentials: {
-    accessKeyId: 'YOUR_R2_ACCESS_KEY_ID',
-    secretAccessKey: 'YOUR_R2_SECRET_ACCESS_KEY',
-  }
+    region: 'auto',
+    bucket: 'my-bucket',
+    endpoint: 'https://ACCOUNT_ID.r2.cloudflarestorage.com',
+    credentials: {
+        accessKeyId: 'YOUR_R2_ACCESS_KEY_ID',
+        secretAccessKey: 'YOUR_R2_SECRET_ACCESS_KEY',
+    },
 });
 ```
 
@@ -188,13 +192,13 @@ Backblaze B2 is S3-compatible. Use the same `S3Operations` class with a custom e
 
 ```typescript
 const ops = new S3Operations({
-  region: 'us-west-000',
-  bucket: 'my-bucket',
-  endpoint: 'https://s3.us-west-000.backblazeb2.com',
-  credentials: {
-    accessKeyId: 'YOUR_B2_KEY_ID',
-    secretAccessKey: 'YOUR_B2_APPLICATION_KEY',
-  }
+    region: 'us-west-000',
+    bucket: 'my-bucket',
+    endpoint: 'https://s3.us-west-000.backblazeb2.com',
+    credentials: {
+        accessKeyId: 'YOUR_B2_KEY_ID',
+        secretAccessKey: 'YOUR_B2_APPLICATION_KEY',
+    },
 });
 ```
 
@@ -206,15 +210,16 @@ To implement your own storage backend, implement the `Operations` interface:
 
 ```typescript
 interface Operations {
-  mkdir(dirPath: string): Promise<void>;
-  listFiles(dirPath: string): Promise<string[]>;
-  readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer>;
-  writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void>;
-  composeAccessURL(objectPath: string): Promise<string>;
+    mkdir(dirPath: string): Promise<void>;
+    listFiles(dirPath: string): Promise<string[]>;
+    readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer>;
+    writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void>;
+    composeAccessURL(objectPath: string): Promise<string>;
 }
 ```
 
 **Note**: The example implementations are minimal starting points. For production use, consider adding:
+
 - Error handling and retries
 - Connection pooling
 - Monitoring and logging
@@ -230,28 +235,28 @@ HashStorage includes structured logging support with three logger implementation
 - **NoOpLogger** - Completely silent, discards all log messages
 
 ```typescript
-import { HashStorage, WarningsLogger, ConsoleLogger, NoOpLogger } from "hashstorage-ts";
+import { HashStorage, WarningsLogger, ConsoleLogger, NoOpLogger } from 'hashstorage-ts';
 
 // Default: WarningsLogger (recommended for production and testing)
 const storage = new HashStorage(
-  new LocalFSOperations("/path/to/storage")
-  // Uses WarningsLogger by default - clean output, shows issues
+    new LocalFSOperations('/path/to/storage')
+    // Uses WarningsLogger by default - clean output, shows issues
 );
 
 // Verbose logging for development/debugging
 const verboseStorage = new HashStorage(
-  new LocalFSOperations("/path/to/storage"),
-  undefined,
-  undefined,
-  new ConsoleLogger() // Shows all debug/info/warn/error messages
+    new LocalFSOperations('/path/to/storage'),
+    undefined,
+    undefined,
+    new ConsoleLogger() // Shows all debug/info/warn/error messages
 );
 
 // Completely silent (for specific test scenarios)
 const silentStorage = new HashStorage(
-  new LocalFSOperations("/path/to/storage"),
-  undefined,
-  undefined,
-  new NoOpLogger() // No output at all
+    new LocalFSOperations('/path/to/storage'),
+    undefined,
+    undefined,
+    new NoOpLogger() // No output at all
 );
 ```
 
@@ -260,31 +265,31 @@ const silentStorage = new HashStorage(
 Implement the `Logger` interface for custom logging:
 
 ```typescript
-import { Logger } from "hashstorage-ts";
+import { Logger } from 'hashstorage-ts';
 
 class MyCustomLogger implements Logger {
-  debug(message: string, context?: Record<string, any>): void {
-    // Your debug logging implementation
-  }
+    debug(message: string, context?: Record<string, any>): void {
+        // Your debug logging implementation
+    }
 
-  info(message: string, context?: Record<string, any>): void {
-    // Your info logging implementation
-  }
+    info(message: string, context?: Record<string, any>): void {
+        // Your info logging implementation
+    }
 
-  warn(message: string, context?: Record<string, any>): void {
-    // Your warning logging implementation
-  }
+    warn(message: string, context?: Record<string, any>): void {
+        // Your warning logging implementation
+    }
 
-  error(message: string, context?: Record<string, any>): void {
-    // Your error logging implementation
-  }
+    error(message: string, context?: Record<string, any>): void {
+        // Your error logging implementation
+    }
 }
 
 const storage = new HashStorage(
-  new LocalFSOperations("/path/to/storage"),
-  undefined,
-  undefined,
-  new MyCustomLogger()
+    new LocalFSOperations('/path/to/storage'),
+    undefined,
+    undefined,
+    new MyCustomLogger()
 );
 ```
 
@@ -296,24 +301,24 @@ HashStorage uses typed errors for better error handling:
 
 ```typescript
 import {
-  HashStorageError,
-  NotFoundError,
-  ValidationError,
-  StorageError,
-  LockError,
-  ConflictError
-} from "hashstorage-ts";
+    HashStorageError,
+    NotFoundError,
+    ValidationError,
+    StorageError,
+    LockError,
+    ConflictError,
+} from 'hashstorage-ts';
 
 try {
-  const repo = await storage.findExistingRepository("nonexistent");
+    const repo = await storage.findExistingRepository('nonexistent');
 } catch (error) {
-  if (error instanceof NotFoundError) {
-    // Handle missing repository
-    console.log("Repository not found:", error.context);
-  } else if (error instanceof ConflictError) {
-    // Handle merge conflicts
-    console.log("Conflict detected:", error.context);
-  }
+    if (error instanceof NotFoundError) {
+        // Handle missing repository
+        console.log('Repository not found:', error.context);
+    } else if (error instanceof ConflictError) {
+        // Handle merge conflicts
+        console.log('Conflict detected:', error.context);
+    }
 }
 ```
 
@@ -334,17 +339,21 @@ All errors extend `HashStorageError` and include a `context` object with relevan
 This package provides two entry points:
 
 **Public API** (recommended for all users):
+
 ```typescript
-import { HashStorage, Repository } from "hashstorage-ts";
+import { HashStorage, Repository } from 'hashstorage-ts';
 ```
+
 - Stable, well-documented API
 - Semantic versioning guarantees
 - Safe for production use
 
 **Internal API** (advanced users only):
+
 ```typescript
-import { FileStorage, makeTreeBlob } from "hashstorage-ts/internal";
+import { FileStorage, makeTreeBlob } from 'hashstorage-ts/internal';
 ```
+
 - Includes internal implementation details
 - May change without notice in minor versions
 - Use only if you need specific internal functionality
@@ -452,6 +461,7 @@ npx ts-node --esm examples/01-basic-usage.ts
 ## Optional Dependencies
 
 Cloud storage SDKs (install only what you need):
+
 - `@azure/storage-blob` - For Azure Blob Storage
 - `@google-cloud/storage` - For Google Cloud Storage
 - `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` - For AWS S3, Cloudflare R2, or Backblaze B2
@@ -459,10 +469,6 @@ Cloud storage SDKs (install only what you need):
 ## License
 
 MIT
-
-## Contributing
-
-Contributions welcome! Please open an issue or pull request.
 
 ## Credits
 
