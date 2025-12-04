@@ -30,10 +30,12 @@ import {
     ensureDirname,
     isEmptyObject,
     removeLeadingSlashes,
-} from './utils/path';
-import { distinct } from './utils/array';
-import { Cache, SimpleCache, NoOpCache } from './utils/cache';
-import { mimeTypeFor } from './utils/mime';
+    distinct,
+    SimpleCache,
+    NoOpCache,
+    mimeTypeFor,
+} from './utils';
+import type { Cache } from './utils';
 import { Logger, NoOpLogger } from './logger';
 import { ValidationError } from './errors';
 

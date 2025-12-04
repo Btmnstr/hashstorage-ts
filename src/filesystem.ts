@@ -2,8 +2,7 @@
 import * as path from 'path';
 // Local filesystem
 import * as fs from 'fs/promises';
-import { removeLeadingSlashes } from './utils/path';
-import { distinct } from './utils/array';
+import { removeLeadingSlashes, distinct } from './utils';
 import { JSON_MIME } from './types';
 import { glob } from 'glob';
 import { NotFoundError, StorageError } from './errors';

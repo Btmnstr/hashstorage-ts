@@ -2,9 +2,8 @@ import { Operations } from './filesystem';
 import { CommitWithHash, CommitWithTags, Hash, INVALID_HASH, Tags, isUUID } from './types';
 import { commitIterator, ObjectStorage, RootStorage } from './filestorage';
 import { Repository } from './repository';
-import { distinct } from './utils/array';
-import { NoOpCache, SimpleCache } from './utils/cache';
-import { Lock, LockFactory, createLock } from './utils/lock';
+import { distinct, NoOpCache, SimpleCache, createLock } from './utils';
+import type { Lock, LockFactory } from './utils';
 import { Logger, WarningsLogger } from './logger';
 import { ConflictError, NotFoundError } from './errors';
 

@@ -1,4 +1,4 @@
-import { byDirname, byName, capitalizeFirst, unixDirname, withHash } from './path';
+import { byName, capitalizeFirst, unixDirname } from './';
 import { blobMapByHash, blobMapByName, isBlobFile, Tree } from '../types';
 
 export type TreeDiff = {
@@ -42,15 +42,24 @@ export function compareTrees(prevTree: Tree, currTree: Tree): TreeDiff {
         (blob) =>
             old.hashes.has(blob.hash) &&
             old.counts[blob.hash] === cur.counts[blob.hash] &&
-            !prevTree.filter(withHash(blob.hash)).map(byDirname).includes(unixDirname(blob.name))
+            !prevTree
+                .filter((b) => b.hash === blob.hash)
+                .map((b) => unixDirname(b.name))
+                .includes(unixDirname(blob.name))
     );
 
     const renamed = currTree.filter(
         (blob) =>
             old.hashes.has(blob.hash) &&
             old.counts[blob.hash] === cur.counts[blob.hash] &&
-            prevTree.filter(withHash(blob.hash)).map(byDirname).includes(unixDirname(blob.name)) &&
-            !prevTree.filter(withHash(blob.hash)).map(byName).includes(blob.name)
+            prevTree
+                .filter((b) => b.hash === blob.hash)
+                .map((b) => unixDirname(b.name))
+                .includes(unixDirname(blob.name)) &&
+            !prevTree
+                .filter((b) => b.hash === blob.hash)
+                .map(byName)
+                .includes(blob.name)
     );
 
     const linked = currTree.filter(

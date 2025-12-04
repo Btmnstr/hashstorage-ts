@@ -114,26 +114,6 @@ export function byName<T extends { name: string }>(obj: T): string {
     return obj.name;
 }
 
-/** Extract dirname from object's name field */
-export function byDirname<T extends { name: string }>(obj: T): string {
-    return unixDirname(obj.name);
-}
-
-/** Create predicate matching name */
-export function withName<T extends { name: string }>(name: string) {
-    return (obj: T) => unixBasename(obj.name) === unixBasename(name);
-}
-
-/** Create predicate matching basename */
-export function withBasename<T extends { name: string }>(name: string) {
-    return (obj: T) => unixBasename(obj.name) === unixBasename(name);
-}
-
-/** Create predicate matching hash */
-export function withHash<T extends { hash: string }>(hash: string) {
-    return (obj: T) => obj.hash === hash;
-}
-
 /*
  * ============================================================
  * Miscellaneous Utilities

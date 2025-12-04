@@ -10,10 +10,9 @@ import {
     isFileName,
     removeLeadingSlashes,
     resolvePath,
-    withBasename,
-    withName,
-} from './utils/path';
-import { distinctBy, iterToArray, mapNames } from './utils/array';
+    distinctBy,
+    iterToArray,
+} from './utils';
 
 // NOTE: Use a minimum and maximum of two 'p's in this string:
 export const JSON_MIME = 'application/json' as const;
@@ -565,16 +564,19 @@ export async function findNode(
     // Lookup the first directory of the path string
     const dirPart = firstDir(path);
     if (dirPart === '/') {
-        return (await node.contents()).find(withBasename(path));
+        return (await node.contents()).find((b) => unixBasename(b.name) === unixBasename(path));
     }
-    const subDir = (await node.contents()).find(withName(dirPart));
+    const subDir = (await node.contents()).find(
+        (b) => unixBasename(b.name) === unixBasename(dirPart)
+    );
     // Recursively lookup the rest of the path
     return findNode(subDir, path.slice(dirPart.length));
 }
 
 export async function blobString(blob: Blob | FSNode): Promise<string> {
     if ('contents' in blob) {
-        return JSON.stringify({ ...blob, contents: mapNames(await blob.contents()) }, undefined, 2);
+        const names = (await blob.contents()).map((b) => b.name);
+        return JSON.stringify({ ...blob, contents: names }, undefined, 2);
     }
     return JSON.stringify(blob, undefined, 2);
 }

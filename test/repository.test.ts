@@ -10,8 +10,7 @@ import {
 import { HashStorage } from '../src/hashstorage';
 import { makeTreeBlob } from '../src/filestorage';
 import { Repository } from '../src/repository';
-import { byName } from '../src/utils/path';
-import { iterToArray, sortBy } from '../src/utils/array';
+import { byName, iterToArray, sortBy } from '../src/utils';
 import { makeTree, MockOperations, data } from './helpers';
 import { NotFoundError } from '../src/errors';
 

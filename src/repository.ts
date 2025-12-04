@@ -40,9 +40,10 @@ import {
     removeLeadingSlashes,
     resolvePath,
     splitFilePath,
-} from './utils/path';
-import { distinctBy, sortBy } from './utils/array';
-import { sortJson } from './utils/json';
+    distinctBy,
+    sortBy,
+    sortJson,
+} from './utils';
 import { Logger, NoOpLogger } from './logger';
 
 /**

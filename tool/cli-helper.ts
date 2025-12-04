@@ -3,8 +3,7 @@ import * as syncfs from 'fs';
 import * as path from 'path';
 import { HashStorage, Repository, JsonInMemoryFSOperations, JSON_MIME } from '../src/index';
 import { Blob, toRepoFile } from '../src/types';
-import { ensureDirname, removeLeadingSlashes } from '../src/utils/path';
-import { fileTypeFromBuffer } from '../src/utils/filetype';
+import { ensureDirname, removeLeadingSlashes, fileTypeFromBuffer } from '../src/utils';
 
 /**
  * Helper functions for the CLI tool.

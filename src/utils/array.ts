@@ -34,11 +34,6 @@ export function sortBy<T>(key: (val: T) => string, arr: T[]): T[] {
     });
 }
 
-/** Extract names from array of objects */
-export function mapNames<T extends { name: string }>(arr: T[]): string[] {
-    return arr.map((item) => item.name);
-}
-
 /** Convert async iterable to array */
 export async function iterToArray<T>(iter: AsyncIterable<T>, limit?: number): Promise<T[]> {
     const result: T[] = [];
