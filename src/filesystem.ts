@@ -38,8 +38,8 @@ export interface Operations {
     writeBuffer(filePath: string, data: Buffer, mimeType: string): Promise<void>;
 
     /**
-     * Given an objectPath (i.e. dir+fileName of a file named by
-     * its hash), return a URL for accessing the * corresponding content.
+     * Given an objectPath (i.e. dir + fileName of a file named by
+     * its hash), return a URL for accessing the content.
      */
     composeAccessURL(objectPath: string): Promise<string>;
 }
@@ -61,14 +61,18 @@ export interface Operations {
  */
 
 /**
- * Implement the file system Operations for a local in-memory filesystem (no persistance).
- * Typically used for unittesting.
+ * In-memory file-system
+ *
+ * Implements the file system Operations for a local in-memory filesystem (no persistance).
+ * Typically used for unittesting and development.
  *
  * NOTE: All files are kept in memory; don't add large files!
- * NOTE: Files are not stored to disk!
+ * NOTE: Files are not stored to disk and will be lost!
  */
 export class MemoryFSOperations implements Operations {
     readonly _files = new Map<string, { name: string; mime: string; data: Buffer }>();
+
+    constructor(private readonly urlPrefix: string = 'assets') {}
 
     async mkdir(_dirPath: string) {}
 
@@ -91,46 +95,37 @@ export class MemoryFSOperations implements Operations {
     }
 
     async composeAccessURL(objectPath: string): Promise<string> {
-        // NOTE: '/assets' here is not the directory but the URL
-        // end-point!
-        return ['', 'assets', removeLeadingSlashes(objectPath)].join('/');
+        return [this.urlPrefix, removeLeadingSlashes(objectPath)].join('/');
     }
 }
 
 /**
- * Implement the file system Operations for a local filesystem (rely
- * on 'fs').
- */
-export class JsonInMemoryFSOperations extends MemoryFSOperations {
-    async writeBuffer(filePath: string, data: Buffer, mimeType: string) {
-        // Only keep track of the Json data, mainly the directories
-        if (mimeType !== JSON_MIME) data = Buffer.alloc(1); // Replace the file with close to nothing
-        this._files.set(filePath, { name: filePath, mime: mimeType, data: data });
-    }
-}
-
-/**
- * Implement the file system Operations for a local filesystem (rely
- * on 'fs', operating on local files only).
+ * Local, host-based filesystem.
+ *
+ * Implements the file system Operations for a local filesystem (rely
+ * on the Node 'fs' module).
  */
 export class LocalFSOperations implements Operations {
-    constructor(private readonly assetsRootDir: string) {}
+    constructor(
+        private readonly hostLocalRootDir: string,
+        private readonly urlPrefix: string
+    ) {}
 
     async mkdir(dirPath: string): Promise<void> {
-        const localFilePath = path.join(this.assetsRootDir, dirPath);
+        const localFilePath = path.join(this.hostLocalRootDir, dirPath);
         await fs.mkdir(localFilePath, {
             recursive: true,
         });
     }
 
     async listFiles(dirPath: string): Promise<string[]> {
-        return (await glob(path.join(this.assetsRootDir, dirPath, '**', '*'), { nodir: true })).map(
-            (filename: string) => filename.slice(this.assetsRootDir.length)
-        );
+        return (
+            await glob(path.join(this.hostLocalRootDir, dirPath, '**', '*'), { nodir: true })
+        ).map((filename: string) => filename.slice(this.hostLocalRootDir.length));
     }
 
     async readBuffer(filePath: string, position?: number, length?: number): Promise<Buffer> {
-        const localFilePath = path.join(this.assetsRootDir, filePath);
+        const localFilePath = path.join(this.hostLocalRootDir, filePath);
         if (position !== undefined && length !== undefined) {
             const buffer = Buffer.alloc(length);
             const handle = await fs.open(localFilePath, 'r');
@@ -147,16 +142,22 @@ export class LocalFSOperations implements Operations {
     }
 
     localFilePath(filePath: string): string {
-        return path.join(this.assetsRootDir, filePath);
+        return path.join(this.hostLocalRootDir, filePath);
     }
 
     async composeAccessURL(objectPath: string): Promise<string> {
-        // NOTE: '/assets' here is not the directory but the URL
-        // end-point!
-        return ['', 'assets', removeLeadingSlashes(objectPath)].join('/');
+        return [this.urlPrefix, removeLeadingSlashes(objectPath)].join('/');
     }
 }
 
+/**
+ * DEV- AND TESTING: read files from cloud, save modifications locally
+ *
+ * This is mainly for testing and development: use a cloud-based
+ *  storage as a READONLY background system, while saving modifications
+ * to a local (or in-memory) one. This allows testing with real data from
+ * the cloud without risking modifications.
+ */
 export class LocalWithROBackingFSOperations implements Operations {
     constructor(
         private readonly localOps: Operations,
@@ -196,5 +197,18 @@ export class LocalWithROBackingFSOperations implements Operations {
         }
         // Otherwise return the local URL
         return this.localOps.composeAccessURL(objectPath);
+    }
+}
+
+/**
+ * DEV- AND TESTING: In-memory filesystem for the JSON files only.
+ *
+ * Only saves the structure/JSON files (directories, commits, etc)
+ */
+export class JsonInMemoryFSOperations extends MemoryFSOperations {
+    async writeBuffer(filePath: string, data: Buffer, mimeType: string) {
+        // Only keep track of the Json data, mainly the directories
+        if (mimeType !== JSON_MIME) data = Buffer.alloc(1); // Replace the file with close to nothing
+        this._files.set(filePath, { name: filePath, mime: mimeType, data: data });
     }
 }
