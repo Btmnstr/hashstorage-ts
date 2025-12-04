@@ -155,33 +155,27 @@ export class HashStorage {
     async pushCommit(repositoryId: string, commit: CommitWithHash): Promise<CommitWithHash> {
         const lock = this.getRepositoryLock(repositoryId);
         await lock.acquire();
-        // Read the current HEAD hash (commit hash) if any
-        const headHash: Hash = await this.root.headHash(repositoryId);
-        if (headHash === INVALID_HASH) {
-            // No existing HEAD - this is a new repository
-            this.logger.debug('No existing HEAD', { repositoryId });
-        }
-        // Only update if changed
-        if (commit.hash !== headHash) {
-            // Update only of previous hash is either INVALID_HASH or "prev"
-            if (headHash === INVALID_HASH || headHash === commit.prev) {
-                try {
+        try {
+            const headHash: Hash = await this.root.headHash(repositoryId);
+            if (headHash === INVALID_HASH) {
+                this.logger.debug('No existing HEAD', { repositoryId });
+            }
+            if (commit.hash !== headHash) {
+                if (headHash === INVALID_HASH || headHash === commit.prev) {
                     const newHeadHash = await this.objects.writeCommit(commit);
                     await this.root.writeHead(repositoryId, newHeadHash.hash);
-                } catch (e) {
-                    this.logger.error('Failed to update HEAD', { repositoryId, error: e });
+                } else {
+                    throw new ConflictError('Cannot push commit: HEAD has diverged', {
+                        repositoryId,
+                        currentHead: headHash,
+                        commitPrev: commit.prev,
+                    });
                 }
-            } else {
-                lock.release();
-                throw new ConflictError('Cannot push commit: HEAD has diverged', {
-                    repositoryId,
-                    currentHead: headHash,
-                    commitPrev: commit.prev,
-                });
             }
+            return commit;
+        } finally {
+            lock.release();
         }
-        lock.release();
-        return commit;
     }
 
     async pushRepository(repository: Repository): Promise<CommitWithHash> {

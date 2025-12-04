@@ -67,22 +67,22 @@ export class BaseRepository {
 
     /**
      * This wraps the "readTree" operation, allowing it to fetch modified but yet
-     *unsaved/uncommited/unpushed directories from the repository.
+     * unsaved/uncommited/unpushed directories from the repository.
      */
     protected async readTree(blob: Blob): Promise<Tree> {
+        const dirPath = ensureDirname(removeLeadingSlashes(blob.name));
+        const modification = this.modified.get(dirPath);
+        if (modification !== undefined) {
+            return modification;
+        }
         try {
-            const dirPath = ensureDirname(removeLeadingSlashes(blob.name));
-            const modification = this.modified.get(dirPath);
-            return modification === undefined
-                ? await this.storage.readTree(blob.hash)
-                : modification;
+            return await this.storage.readTree(blob.hash);
         } catch (e) {
-            this.logger.warn('Failed to read tree, using empty', {
-                dirPath: blob.name,
-                hash: blob.hash,
-                error: e,
-            });
-            return [];
+            if (e instanceof NotFoundError) {
+                this.logger.debug('Tree not found, using empty', { dirPath, hash: blob.hash });
+                return [];
+            }
+            throw e;
         }
     }
 
