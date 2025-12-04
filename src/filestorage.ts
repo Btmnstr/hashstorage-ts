@@ -169,7 +169,7 @@ export class RootStorage extends FileStorageBase {
     public async headHash(repositoryId: string): Promise<Hash> {
         try {
             const contents = await this.readFile(repositoryId);
-            return toHash(contents.toString('utf8'));
+            return toHash(contents.toString('utf-8'));
         } catch (e) {
             this.logger.debug('HEAD not found, returning INVALID_HASH', { repositoryId });
             return INVALID_HASH;
@@ -191,7 +191,7 @@ export class RootStorage extends FileStorageBase {
      * Convenience function; write JSON
      */
     public async writeJsonFile(filePath: string, plainJSObject: any): Promise<void> {
-        const data = Buffer.from(JSON.stringify(plainJSObject), 'utf8');
+        const data = Buffer.from(JSON.stringify(plainJSObject), 'utf-8');
         return this.writeFile(filePath, data, JSON_MIME);
     }
 }
@@ -262,7 +262,7 @@ export class ObjectStorage extends FileStorageBase {
      */
     async readObject(hash: Hash): Promise<string> {
         const contents = await this.readBuffer(hash);
-        return contents.toString('utf8');
+        return contents.toString('utf-8');
     }
 
     /**
@@ -318,7 +318,7 @@ export class ObjectStorage extends FileStorageBase {
     }
 
     public async writeBlob(blob: Blob, data: Buffer): Promise<Blob> {
-        // NOTE: this does't actually save the 'blob', it saves the 'data' but
+        // NOTE: this doesn't actually save the 'blob', it saves the 'data' but
         // uses metadata from the blob. The blob should be saved as part
         // of a Tree (directory, list of Blobs)
         const hash = await this.writeObject(data, blob.mime);

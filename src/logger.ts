@@ -1,6 +1,6 @@
 type LogLevel = 'DEBUG' | 'INFO' | 'WARN' | 'ERROR';
 
-function use_console_log(level: LogLevel) {
+function useConsoleLog(level: LogLevel) {
     const consoleMethod =
         level === 'DEBUG'
             ? console.debug
@@ -67,10 +67,10 @@ export interface Logger {
  * Use this for verbose/debug logging during development.
  */
 export class ConsoleLogger implements Logger {
-    debug = use_console_log('DEBUG');
-    info = use_console_log('INFO');
-    warn = use_console_log('WARN');
-    error = use_console_log('ERROR');
+    debug = useConsoleLog('DEBUG');
+    info = useConsoleLog('INFO');
+    warn = useConsoleLog('WARN');
+    error = useConsoleLog('ERROR');
 }
 
 /**
@@ -83,8 +83,8 @@ export class ConsoleLogger implements Logger {
 export class WarningsLogger implements Logger {
     debug = (_message: string, _context?: Record<string, any>): void => {};
     info = (_message: string, _context?: Record<string, any>): void => {};
-    warn = use_console_log('WARN');
-    error = use_console_log('ERROR');
+    warn = useConsoleLog('WARN');
+    error = useConsoleLog('ERROR');
 }
 
 /**

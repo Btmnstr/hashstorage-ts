@@ -48,7 +48,7 @@ const TAGS_FILENAME = '.tags';
   NOTE: all events and booths are Trees: arrays of file-Blobs
  */
 
-// TODO: Keep track of repositorties (index/cache)
+// TODO: Keep track of repositories (index/cache)
 
 /**
  * List files in the root "folder" and filter out the ones matching the UUID
@@ -191,7 +191,7 @@ export class HashStorage {
     public async readTags(): Promise<Tags> {
         try {
             const tagsBuffer = await this.root.readFile(TAGS_FILENAME);
-            return JSON.parse(tagsBuffer.toString('utf8'));
+            return JSON.parse(tagsBuffer.toString('utf-8'));
         } catch (e) {
             // Tags file doesn't exist yet - using empty tags
             this.logger.debug('Tags file not found, using empty tags');

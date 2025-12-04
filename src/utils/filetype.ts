@@ -33,7 +33,7 @@ export function fileTypeFromBuffer(buffer: Buffer): { ext: string; mime: string 
 
     if (checkString(buffer, '[') || checkString(buffer, '{')) {
         try {
-            JSON.parse(buffer.toString('utf8'));
+            JSON.parse(buffer.toString('utf-8'));
             return { ext: 'json', mime: 'application/json' };
         } catch (_e) {
             // Not JSON, continue checking other types

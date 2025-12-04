@@ -62,7 +62,7 @@ export interface Operations {
 /**
  * In-memory file-system
  *
- * Implements the file system Operations for a local in-memory filesystem (no persistance).
+ * Implements the file system Operations for a local in-memory filesystem (no persistence).
  * Typically used for unittesting and development.
  *
  * NOTE: All files are kept in memory; don't add large files!

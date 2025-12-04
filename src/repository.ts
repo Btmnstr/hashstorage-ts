@@ -112,8 +112,7 @@ export class BaseRepository {
     /**
      * Find a Tree (directory, list of Blobs) by directory path
      *
-     * NOTE: Always succeeds (maybe not correct?) but returns an
-     * empty array if the path doesn't exist.
+     * NOTE: Always succeeds but returns an empty array if the path doesn't exist.
      */
     public async findTree(dirPath: string | RepoDir): Promise<TreeWithURLs> {
         const normalizedPath = ensureDirname(removeLeadingSlashes(ensureRepoDir(dirPath)));
@@ -291,7 +290,7 @@ export class BaseRepository {
     ): Promise<CommitWithHash | undefined> {
         const newRootHash = await this.rootTreeHash();
         if (forceCommit !== true && newRootHash === this.treeHash) {
-            // Nothing to commmit
+            // Nothing to commit
             this.logger.info('No changes to commit', { repositoryId: this.identifier });
             return undefined;
         }
@@ -389,7 +388,7 @@ export class Repository extends BaseRepository {
         const prevCommitHash = this.headCommit.hash;
         const commit = await this.commitTree(prevCommitHash, email, message);
         if (commit === undefined) {
-            // Nothing to commmit
+            // Nothing to commit
             return this;
         }
         // Return a new repo based from the new commit

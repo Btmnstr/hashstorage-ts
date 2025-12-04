@@ -361,7 +361,7 @@ export function isBlobDirectory(blob: Blob): boolean {
 }
 
 /**
- * A significant difference between files and direcories in this
+ * A significant difference between files and directories in this
  * implementation is that directories all get a trailing '/' added
  * to their listed file names. Simple, huh?
  */
@@ -375,7 +375,7 @@ export function isDirectory(blob: Blob): boolean {
 export type HashPath = { dir: string; filename: string };
 
 /**
- * In order to keep the number of files per direcory limited, the
+ * In order to keep the number of files per directory limited, the
  * first two characters are used as a directory name, splitting the
  * total number of objects (files/commits/trees) into 256 different
  * directories.
@@ -517,9 +517,9 @@ export async function* depthFirstNodes(
 }
 
 /**
- * Iterator generating a bredth-first traversal of all nodes
+ * Iterator generating a breadth-first traversal of all nodes
  */
-export async function* bredthFirstNodes(
+export async function* breadthFirstNodes(
     node: FSNode,
     cwd: string
 ): AsyncIterableIterator<[string, FSNode]> {
@@ -529,7 +529,7 @@ export async function* bredthFirstNodes(
     while (children.length > 0) {
         [cwd, node] = children.shift() as [string, FSNode];
         yield [cwd, node];
-        // Apply for the contents() of the node (i.e. if direcory)
+        // Apply for the contents() of the node (i.e. if directory)
         for (const child of await node.contents()) {
             children.push([cwd + child.name, child]);
         }
