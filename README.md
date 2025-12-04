@@ -456,6 +456,7 @@ npx ts-node --esm examples/01-basic-usage.ts
 ## Requirements
 
 - Node.js ≥ 18.0.0
+- ES Modules (this package is ESM-only, not compatible with CommonJS `require()`)
 - TypeScript ≥ 5.0 (for development)
 
 ## Optional Dependencies

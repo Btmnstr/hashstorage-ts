@@ -64,7 +64,7 @@ export class StandardLock implements Lock {
  * Useful for single-threaded scenarios or testing
  * @public
  */
-export class NoopLock implements Lock {
+export class NoOpLock implements Lock {
     async acquire(): Promise<void> {
         // No-op
     }
@@ -85,11 +85,11 @@ export function createLock(): Lock {
 
 /**
  * Creates a new no-op lock instance
- * @returns A new NoopLock
+ * @returns A new NoOpLock
  * @public
  */
-export function createNoopLock(): Lock {
-    return new NoopLock();
+export function createNoOpLock(): Lock {
+    return new NoOpLock();
 }
 
 /**

@@ -129,9 +129,9 @@ export {
 export type { Lock, LockFactory } from './utils/lock';
 export {
     StandardLock,
-    NoopLock,
+    NoOpLock,
     createLock,
-    createNoopLock,
+    createNoOpLock,
     createSharedLockFactory,
 } from './utils/lock';
 

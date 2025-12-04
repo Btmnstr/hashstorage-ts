@@ -31,9 +31,9 @@ export { NoOpCache, SimpleCache } from './cache';
 export type { Lock, LockFactory } from './lock';
 export {
     createLock,
-    createNoopLock,
+    createNoOpLock,
     createSharedLockFactory,
-    NoopLock,
+    NoOpLock,
     StandardLock,
 } from './lock';
 
