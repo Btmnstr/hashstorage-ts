@@ -77,7 +77,6 @@ export type {
     RepoDir,
     RepoPath,
 } from './types';
-export type { TreeDiff } from './utils/treediff';
 
 /**
  * Path conversion utilities
@@ -154,9 +153,3 @@ export {
     isBlobDirectory,
     MergeStrategy,
 } from './types';
-
-/**
- * Tree comparison and diff utilities
- * @public
- */
-export { compareTrees, commitMessage } from './utils/treediff';

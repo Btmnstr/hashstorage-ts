@@ -39,8 +39,8 @@ import {
     Blob,
     JSON_MIME,
     EMPTY_ROOT_HASH,
-    compareTrees,
 } from '../src/index';
+import { compareTrees } from './treediff';
 import { composeCommit } from '../src/types';
 import {
     localAssetsRepo,

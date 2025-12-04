@@ -45,7 +45,3 @@ export { mimeTypeFor } from './mime';
 
 // File type utilities
 export { fileTypeFromBuffer } from './filetype';
-
-// Tree diff utilities
-export type { TreeDiff } from './treediff';
-export { commitMessage, compareTrees } from './treediff';
